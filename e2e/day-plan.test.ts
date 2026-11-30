@@ -44,6 +44,63 @@ test.describe("plano do dia", () => {
     await expect(outside).toContainText(declined);
   });
 
+  test("aceitar, recusar e aceitar todas movem a tarefa na hora; se a API falhar, volta", async ({
+    page,
+  }) => {
+    const titles = [1, 2, 3, 4, 5].map((n) => uniqueTitle(`Plano rapida ${n}`));
+    const [one, two, three, four, five] = titles;
+    for (const title of titles) {
+      await createTaskByForm(page, { title, dueDate: todayKey() });
+    }
+
+    const suggestions = page.getByRole("region", { name: "Sugestões para o plano" });
+    const plan = page.getByRole("list", { name: "Plano do dia, em ordem" });
+    await expect(suggestions).toContainText(five);
+
+    // A API demora: a tarefa já tem de estar no lugar novo antes da resposta.
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    await page.route("**/*", async (route) => {
+      if (route.request().method() === "POST") {
+        await gate;
+      }
+      await route.continue();
+    });
+
+    await taskCard(page, one).getByRole("button", { name: "Aceitar" }).click();
+    await expect(plan).toContainText(one, { timeout: 1000 });
+    await expect(suggestions.filter({ hasText: one })).toHaveCount(0);
+
+    await taskCard(page, two).getByRole("button", { name: "Hoje não" }).click();
+    await expect(section(page, "Também para hoje")).toContainText(two, { timeout: 1000 });
+
+    // Cinco sai das sugestões (volta no teste de falha); aceitar todas leva três e quatro.
+    await taskCard(page, five).getByRole("button", { name: "Hoje não" }).click();
+    await page.getByRole("button", { name: "Aceitar todas" }).click();
+    await expect(plan).toContainText(three, { timeout: 1000 });
+    await expect(plan).toContainText(four, { timeout: 1000 });
+
+    // O Next envia as ações uma de cada vez: espera as quatro terminarem antes de recarregar.
+    let saved = 0;
+    page.on("response", (res) => {
+      if (res.request().method() === "POST") saved += 1;
+    });
+    release();
+    await expect.poll(() => saved).toBe(4);
+    await page.unrouteAll({ behavior: "wait" });
+    await page.reload();
+    await expect(plan).toContainText(four);
+
+    // Falha da API: a tarefa volta para onde estava e aparece o aviso.
+    await page.route("**/*", (route) =>
+      route.request().method() === "POST" ? route.abort() : route.continue(),
+    );
+    await taskCard(page, five).getByRole("button", { name: "Pôr no plano" }).click();
+    await expect(page.getByText("Não foi possível mudar o plano")).toBeVisible();
+    await expect(plan).not.toContainText(five);
+    await expect(section(page, "Também para hoje")).toContainText(five);
+  });
+
   test("reordenar pelo teclado muda a ordem e ela fica salva", async ({
     page,
   }) => {
@@ -67,10 +124,13 @@ test.describe("plano do dia", () => {
     // Com o foco no botão Mover, a seta já move uma posição (sem pegar e soltar).
     const handle = page.getByRole("button", { name: `Mover ${second}:` });
     await handle.focus();
+    // A ordem muda na hora; esperamos a API confirmar antes de recarregar.
+    const saved = page.waitForResponse((res) => res.request().method() === "POST");
     await page.keyboard.press("ArrowUp");
     await expect.poll(order).toEqual([second, first]);
     // O foco segue a tarefa: dá para continuar apertando as setas.
     await expect(handle).toBeFocused();
+    await saved;
 
     await page.reload();
     await expect.poll(order).toEqual([second, first]);

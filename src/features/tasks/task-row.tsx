@@ -18,12 +18,12 @@ import { FocusTaskButton } from "@/features/focus/focus-task-button";
 import {
     archiveTaskAction,
     changeTaskStatusAction,
-    decideDayPlanAction,
     removeTaskAction,
     updateTaskAction,
     updateTaskFieldsAction,
 } from "@/features/tasks/actions";
 import type { TaskFieldsPatch } from "@/features/tasks/actions";
+import { useDayPlanActions } from "@/features/tasks/day-plan-actions";
 import { PauseReasonDialog } from "@/features/tasks/pause-reason-dialog";
 import {
     TaskFieldEditor,
@@ -135,6 +135,7 @@ export function TaskRow({
     task,
 }: TaskRowProps) {
     const { toast } = useToast();
+    const { decide } = useDayPlanActions();
     const panelId = useId();
     const [expanded, setExpanded] = useState(false);
     const [editing, setEditing] = useState(false);
@@ -433,17 +434,8 @@ export function TaskRow({
             return;
         }
 
-        startTransition(async () => {
-            const result = await decideDayPlanAction(task.id, plan.date, inPlan);
-
-            if (!result.ok) {
-                toast({
-                    description: result.error,
-                    title: "Não foi possível mudar o plano",
-                    tone: "error",
-                });
-            }
-        });
+        // A linha muda de seção na hora; o TodayBoard confirma ou desfaz.
+        decide(task.id, inPlan);
     }
 
     function remove() {

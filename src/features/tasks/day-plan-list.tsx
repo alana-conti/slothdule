@@ -16,15 +16,14 @@ import {
     verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { useOptimistic, useState, useTransition } from "react";
+import { useState } from "react";
 import type {
     KeyboardEvent as ReactKeyboardEvent,
     MouseEvent as ReactMouseEvent,
     TouchEvent as ReactTouchEvent,
 } from "react";
 
-import { useToast } from "@/components/sloth/toast";
-import { saveDayPlanAction } from "@/features/tasks/actions";
+import { useDayPlanActions } from "@/features/tasks/day-plan-actions";
 import { TaskRow } from "@/features/tasks/task-row";
 import type { TaskRowPlan } from "@/features/tasks/task-row";
 import type { PriorityScoreResult } from "@/lib/priority";
@@ -40,7 +39,6 @@ export type DayPlanItem = {
 type DayPlanListProps = {
     categories: Category[];
     items: DayPlanItem[];
-    planDate: string;
 };
 
 /** Campos onde o gesto é do campo (selecionar texto, abrir a lista), não do arrasto. */
@@ -124,12 +122,10 @@ function SortableRow({
 }
 
 /** O plano do dia na ordem da pessoa. Arrastar (ou as setas) muda a ordem na hora. */
-export function DayPlanList({ categories, items, planDate }: DayPlanListProps) {
-    const { toast } = useToast();
-    const [, startTransition] = useTransition();
-    const serverIds = items.map((item) => item.task.id);
-    // Enquanto salva, a lista já mostra a nova ordem; depois vale a do servidor.
-    const [orderedIds, setOrderedIds] = useOptimistic(serverIds);
+export function DayPlanList({ categories, items }: DayPlanListProps) {
+    const { savePlan } = useDayPlanActions();
+    // O TodayBoard já entrega os itens na nova ordem enquanto a API salva.
+    const orderedIds = items.map((item) => item.task.id);
     const byId = new Map(items.map((item) => [item.task.id, item]));
     // Aviso para leitor de tela quando a ordem muda pelo teclado.
     const [moveMessage, setMoveMessage] = useState("");
@@ -190,18 +186,7 @@ export function DayPlanList({ categories, items, planDate }: DayPlanListProps) {
     }
 
     function save(next: string[]) {
-        startTransition(async () => {
-            setOrderedIds(next);
-            const result = await saveDayPlanAction(planDate, next);
-
-            if (!result.ok) {
-                toast({
-                    description: result.error,
-                    title: "Não foi possível mudar a ordem",
-                    tone: "error",
-                });
-            }
-        });
+        savePlan(next, "Não foi possível mudar a ordem");
     }
 
     return (
@@ -243,36 +228,22 @@ export function DayPlanList({ categories, items, planDate }: DayPlanListProps) {
 
 /** Põe todas as sugestões no fim do plano, na ordem em que aparecem. */
 export function AcceptAllButton({
-    planDate,
     planIds,
     suggestionIds,
 }: {
-    planDate: string;
     planIds: string[];
     suggestionIds: string[];
 }) {
-    const { toast } = useToast();
-    const [pending, startTransition] = useTransition();
+    const { savePlan } = useDayPlanActions();
 
     return (
         <button
-            className="inline-flex min-h-9 cursor-pointer items-center rounded-full border border-sloth-moss/40 px-3 text-xs font-semibold text-sloth-forest transition hover:bg-sloth-moss/10 disabled:cursor-wait disabled:opacity-60"
-            disabled={pending}
+            className="inline-flex min-h-9 cursor-pointer items-center rounded-full border border-sloth-moss/40 px-3 text-xs font-semibold text-sloth-forest transition hover:bg-sloth-moss/10"
             onClick={() =>
-                startTransition(async () => {
-                    const result = await saveDayPlanAction(planDate, [
-                        ...planIds,
-                        ...suggestionIds,
-                    ]);
-
-                    if (!result.ok) {
-                        toast({
-                            description: result.error,
-                            title: "Não foi possível montar o plano",
-                            tone: "error",
-                        });
-                    }
-                })
+                savePlan(
+                    [...planIds, ...suggestionIds],
+                    "Não foi possível montar o plano",
+                )
             }
             type="button"
         >
