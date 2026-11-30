@@ -55,3 +55,5 @@ Never commit `.env.local`, keys, tokens, or passwords; use `.env.example` for va
 Recent history is brief and does not establish a strict format; use concise Conventional Commit-style messages such as `feat: add task reminder` or `fix: handle overdue priority`. Keep commits small and reviewable, and list the validation commands you ran when reporting the change. Include screenshots for UI changes when sharing them with the maintainer. Preserve Slothdule's calm, supportive tone.
 
 The `pre-push` hook runs typecheck, Vitest, backend tests and the full E2E suite (a few minutes). If it fails, find the cause and re-run; do not bypass it with `--no-verify`.
+
+**Exception: documentation-only pushes.** When every commit being pushed changes only documentation (`*.md` files such as `AGENTS.md` and `docs/`, with no code, config, tests, or migrations), push with `git push --no-verify origin main`: the tests cannot be affected, and the E2E suite takes minutes. Check with `git diff --name-only origin/main..HEAD` first. If the push includes any code change, even alongside docs, the hook must run and must not be skipped.
