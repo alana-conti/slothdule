@@ -30,6 +30,12 @@ Before submitting a change, run `npm run lint`, `npm run typecheck`, and the rel
 
 Use TypeScript and four-space indentation, matching the existing source. Prefer small React components and keep business rules in focused, pure functions outside the UI where possible. Use `PascalCase` for component names, `camelCase` for functions and variables, and kebab-case filenames such as `task-status-control.tsx`. Import internal modules through the configured `@/` alias. Let ESLint guide formatting and framework-specific conventions; avoid adding dependencies or broad abstractions without a documented need.
 
+### Instant UI (optimistic updates)
+
+User actions must feel instant: update the screen at click time and let the backend response only confirm it or undo it (rollback plus a calm error toast) when the API rejects. Do not make the happy path wait on the API. Use `useOptimistic` inside a transition so a failure reverts on its own; the reference is `src/features/tasks/today-board.tsx` (accept/decline/reorder in the day plan). Move the item to its new place right away, not only restyle it. Cover both the instant move and the rollback with an E2E test.
+
+If waiting for the backend seems better for a given action (the outcome depends on server-side rules the client cannot reproduce, it is hard to undo, or it has side effects like money or notifications), **ask the maintainer before implementing it that way**; do not decide silently.
+
 ## Testing Guidelines
 
 Use Vitest for unit tests. Name tests after the module they cover, e.g. `src/lib/priority/priority.test.ts`, and describe observable behavior, boundary cases, and regressions. Add or update tests whenever changing priority, reward, task, or notification logic. There is no enforced coverage threshold; aim for meaningful coverage of business rules.
