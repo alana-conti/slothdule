@@ -176,6 +176,77 @@ def test_update_and_delete_keep_earned_leaves(user_client):
     assert balance(user_client) == 1
 
 
+def test_update_changes_every_field_the_create_accepts(user_client):
+    habit = make_habit(user_client, title="Ler", period="morning")
+    r = user_client.patch(
+        f"/habits/{habit['id']}",
+        json={
+            "title": "  Não pedir delivery  ",
+            "kind": "avoid",
+            "weekdays": [5, 1, 3],
+            "time_of_day": "21:30",
+            "remind": True,
+        },
+    )
+    assert r.status_code == 200, r.text
+    updated = r.json()
+    assert updated["title"] == "Não pedir delivery"
+    assert updated["kind"] == "avoid"
+    assert updated["weekdays"] == [1, 3, 5]
+    assert updated["time_of_day"] == "21:30:00"
+    assert updated["period"] is None
+    assert updated["remind"] is True
+    assert updated["start_date"] == habit["start_date"]
+    assert updated["next_threshold"] == 5  # limiares da nova frequência
+    assert user_client.get(f"/habits/{habit['id']}").json()["title"] == "Não pedir delivery"
+
+
+def test_update_validation(user_client):
+    hid = make_habit(user_client)["id"]
+    bad = [
+        {"title": "  ", "weekdays": [1]},
+        {"title": "x", "weekdays": []},
+        {"title": "x", "weekdays": [0, 8]},
+        {"title": "x", "weekdays": [1], "time_of_day": "07:00", "period": "morning"},
+        {"title": "x", "weekdays": [1], "remind": True},
+        {"title": "x", "weekdays": [1], "kind": "talvez"},
+        {"weekdays": [1]},
+    ]
+    for payload in bad:
+        assert user_client.patch(f"/habits/{hid}", json=payload).status_code == 422, payload
+    assert (
+        user_client.patch(f"/habits/{NIL_UUID}", json={"title": "x", "weekdays": [1]}).status_code
+        == 404
+    )
+
+
+def test_schedule_change_keeps_past_care(user_client):
+    habit = make_habit(user_client)
+    today = _today(user_client)
+    assert _check(user_client, habit["id"], today).status_code == 200
+    before = balance(user_client)
+
+    # Hoje sai da agenda: o cuidado de hoje continua registrado e contando.
+    other_days = [d for d in range(1, 8) if d != today.isoweekday()]
+    r = user_client.patch(
+        f"/habits/{habit['id']}", json={"title": habit["title"], "weekdays": other_days}
+    )
+    assert r.status_code == 200, r.text
+    assert r.json()["scheduled_today"] is False
+    assert r.json()["total_checkins"] == 1
+    assert r.json()["today_status"] == "done"
+    assert balance(user_client) == before
+
+    detail = user_client.get(f"/habits/{habit['id']}").json()
+    assert {"day": today.isoformat(), "status": "done"} in detail["calendar"]
+
+    # Dá para desfazer o registro antigo, mas não para marcar de novo fora da agenda.
+    cleared = user_client.delete(f"/habits/{habit['id']}/checkins/{today}")
+    assert cleared.status_code == 200, cleared.text
+    assert cleared.json()["habit"]["total_checkins"] == 0
+    assert _check(user_client, habit["id"], today).status_code == 400
+
+
 def test_habits_are_private(user_client, second_user_client):
     habit = make_habit(user_client)
     today = _today(user_client)
@@ -198,6 +269,7 @@ def test_habit_routes_require_auth(client):
     assert client.get("/habits/today").status_code == 401
     assert client.post("/habits", json={"title": "x", "weekdays": [1]}).status_code == 401
     assert client.get(f"/habits/{NIL_UUID}").status_code == 401
+    assert client.patch(f"/habits/{NIL_UUID}", json={"title": "x", "weekdays": [1]}).status_code == 401
     assert (
         client.put(f"/habits/{NIL_UUID}/checkins/2026-01-01", json={"status": "done"}).status_code
         == 401

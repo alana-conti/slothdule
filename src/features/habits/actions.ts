@@ -9,6 +9,7 @@ import {
     deleteHabit,
     deleteRoutine,
     setHabitCheckin,
+    updateHabit,
     updateRoutine,
     type CheckinResult,
 } from "@/features/habits/data";
@@ -96,6 +97,20 @@ export async function createHabitAction(formData: FormData): Promise<CreateHabit
         return { habitId: habit.id, ok: true, title: habit.title };
     } catch (error) {
         return { error: errorMessage(error, "Não foi possível plantar o hábito."), ok: false };
+    }
+}
+
+export async function updateHabitAction(
+    habitId: string,
+    formData: FormData,
+): Promise<CreateHabitActionResult> {
+    try {
+        const habit = await updateHabit(habitId, parseHabitForm(formData));
+        revalidatePath("/", "layout");
+
+        return { habitId: habit.id, ok: true, title: habit.title };
+    } catch (error) {
+        return { error: errorMessage(error, "Não foi possível salvar o hábito."), ok: false };
     }
 }
 

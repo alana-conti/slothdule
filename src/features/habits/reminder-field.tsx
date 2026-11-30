@@ -11,9 +11,9 @@ import {
 
 const noop = () => () => {};
 
-/** "Lembrar no horário" do novo hábito, com o atalho para ativar o push aqui. */
-export function ReminderField() {
-    const [remind, setRemind] = useState(false);
+/** "Lembrar no horário" do hábito (novo ou em edição), com o atalho para ativar o push aqui. */
+export function ReminderField({ defaultChecked = false }: { defaultChecked?: boolean }) {
+    const [remind, setRemind] = useState(defaultChecked);
     const initialState = useSyncExternalStore<PushState>(noop, getPushState, () => "default");
     const [pushState, setPushState] = useState<PushState | null>(null);
     const [message, setMessage] = useState<string | null>(null);

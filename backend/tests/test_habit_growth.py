@@ -108,6 +108,19 @@ def test_unscheduled_days_do_not_count():
     assert state.misses_in_row == 3
 
 
+def test_care_on_day_that_left_the_schedule_still_counts():
+    # Agenda editada para seg/qua/sex depois de cuidados em todos os dias.
+    state = simulate([1, 3, 5], START, _done(7), START + timedelta(days=6), date(2026, 6, 1))
+    assert state.total_checkins == 7
+    assert state.stage == 1  # 3 dias/semana: muda com 5 cuidados
+    tuesday = START + timedelta(days=1)
+    assert day_status(tuesday, [1, 3, 5], START, _done(7), date(2026, 6, 1)) == "done"
+    assert day_status(tuesday, [1, 3, 5], START, {tuesday: "rest"}, date(2026, 6, 1)) == "rest"
+    # Folga fora da agenda não conta nem como cuidado nem como falta.
+    rested = simulate([1, 3, 5], START, {tuesday: "rest"}, START + timedelta(days=6), date(2026, 6, 1))
+    assert rested.total_checkins == 0 and rested.misses_in_row == 3
+
+
 def test_stage_at_start_of_day_ignores_that_day():
     checkins = _done(7)
     seventh = START + timedelta(days=6)

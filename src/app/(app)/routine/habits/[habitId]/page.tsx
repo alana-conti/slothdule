@@ -4,6 +4,7 @@ import { notFound, redirect } from "next/navigation";
 
 import { getHabit, listRoutines } from "@/features/habits/data";
 import { DeleteHabitControl } from "@/features/habits/delete-habit-control";
+import { EditHabitControl } from "@/features/habits/edit-habit-control";
 import { PageNotice } from "@/features/habits/page-notice";
 import { LeafGlyph, PlantBadge } from "@/features/habits/plant-icon";
 import {
@@ -235,7 +236,20 @@ export default async function HabitPage({ params, searchParams }: HabitPageProps
                             </span>
                         </p>
                     </div>
-                    <DeleteHabitControl habitId={habit.id} title={habit.title} />
+                    <div className="flex flex-wrap items-center gap-2">
+                        <EditHabitControl
+                            habit={{
+                                id: habit.id,
+                                kind: habit.kind,
+                                period: habit.period,
+                                remind: habit.remind,
+                                timeOfDay: habit.timeOfDay,
+                                title: habit.title,
+                                weekdays: habit.weekdays,
+                            }}
+                        />
+                        <DeleteHabitControl habitId={habit.id} title={habit.title} />
+                    </div>
                 </header>
 
                 <section className="rounded-card border border-sloth-border bg-sloth-card/55 p-5 sm:p-7">

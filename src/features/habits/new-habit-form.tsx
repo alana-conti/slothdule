@@ -5,7 +5,7 @@ import { useState, type FormEvent } from "react";
 
 import { ReminderField } from "@/features/habits/reminder-field";
 import { formatWeekdays, getStageThresholds, periodLabels } from "@/lib/habits";
-import { habitPeriods, type HabitKind, type HabitPeriod } from "@/types/habits";
+import { habitPeriods, type Habit, type HabitKind, type HabitPeriod } from "@/types/habits";
 
 const weekdayChips = [
     { day: 1, label: "Seg" },
@@ -30,30 +30,45 @@ function segmentClass(active: boolean) {
     }`;
 }
 
-function SubmitButton({ pending }: { pending: boolean }) {
+function SubmitButton({ editing, pending }: { editing: boolean; pending: boolean }) {
     return (
         <button
             className="flex min-h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-sloth-moss px-5 text-base font-semibold text-white transition hover:bg-sloth-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sloth-forest disabled:opacity-60 sm:w-auto"
             disabled={pending}
             type="submit"
         >
-            {pending ? "Plantando…" : "Plantar hábito"}
+            {editing
+                ? pending
+                    ? "Salvando…"
+                    : "Salvar alterações"
+                : pending
+                  ? "Plantando…"
+                  : "Plantar hábito"}
         </button>
     );
 }
 
+export type EditableHabit = Pick<
+    Habit,
+    "kind" | "period" | "remind" | "timeOfDay" | "title" | "weekdays"
+>;
+
 type NewHabitFormProps = {
+    /** Hábito existente: o formulário abre preenchido e vira edição. */
+    habit?: EditableHabit;
     /** Hábitos em broto ou muda: a partir de 2, um aviso gentil aparece. */
     inFormation: number;
     onSubmit: (event: FormEvent<HTMLFormElement>) => void;
     pending: boolean;
 };
 
-export function NewHabitForm({ inFormation, onSubmit, pending }: NewHabitFormProps) {
-    const [kind, setKind] = useState<HabitKind>("do");
-    const [weekdays, setWeekdays] = useState<number[]>([1, 2, 3, 4, 5, 6, 7]);
-    const [when, setWhen] = useState<When>("any");
-    const [period, setPeriod] = useState<HabitPeriod>("morning");
+export function NewHabitForm({ habit, inFormation, onSubmit, pending }: NewHabitFormProps) {
+    const [kind, setKind] = useState<HabitKind>(habit?.kind ?? "do");
+    const [weekdays, setWeekdays] = useState<number[]>(habit?.weekdays ?? [1, 2, 3, 4, 5, 6, 7]);
+    const [when, setWhen] = useState<When>(
+        habit?.timeOfDay ? "time" : habit?.period ? "period" : "any",
+    );
+    const [period, setPeriod] = useState<HabitPeriod>(habit?.period ?? "morning");
     const limits = getStageThresholds(weekdays.length || 1);
 
     function toggleDay(day: number) {
@@ -72,6 +87,7 @@ export function NewHabitForm({ inFormation, onSubmit, pending }: NewHabitFormPro
                     autoComplete="off"
                     autoFocus
                     className={inputClass}
+                    defaultValue={habit?.title}
                     maxLength={120}
                     name="title"
                     placeholder={kind === "avoid" ? "Ex.: pedir delivery" : "Ex.: beber um copo d’água"}
@@ -171,9 +187,15 @@ export function NewHabitForm({ inFormation, onSubmit, pending }: NewHabitFormPro
                     <>
                         <label className="mt-3 block text-sm text-sloth-ink">
                             Que horas?
-                            <input className={`${inputClass} block max-w-40`} name="timeOfDay" required type="time" />
+                            <input
+                                className={`${inputClass} block max-w-40`}
+                                defaultValue={habit?.timeOfDay?.slice(0, 5)}
+                                name="timeOfDay"
+                                required
+                                type="time"
+                            />
                         </label>
-                        <ReminderField />
+                        <ReminderField defaultChecked={habit?.remind ?? false} />
                     </>
                 ) : null}
 
@@ -207,23 +229,30 @@ export function NewHabitForm({ inFormation, onSubmit, pending }: NewHabitFormPro
                 </p>
             </fieldset>
 
-            <div className="flex items-start gap-3 rounded-2xl border border-sloth-leaf/30 bg-sloth-leaf/10 p-4">
-                <Image
-                    alt=""
-                    className="h-auto w-14 shrink-0"
-                    height={877}
-                    sizes="56px"
-                    src="/images/sloth-mascot.png"
-                    width={900}
-                />
-                <p className="text-sm leading-relaxed text-sloth-forest">
-                    <span className="font-semibold">Comece pequeno.</span> Dois minutos que você
-                    faz todo dia valem mais que uma hora que fica para amanhã. Quando a planta
-                    firmar, dá para subir a régua.
+            {habit ? (
+                <p className="rounded-2xl border border-sloth-leaf/30 bg-sloth-leaf/10 p-4 text-sm leading-relaxed text-sloth-forest">
+                    Os cuidados que você já registrou continuam contando, mesmo em dias que
+                    saírem da agenda. A planta se ajusta à nova frequência.
                 </p>
-            </div>
+            ) : (
+                <div className="flex items-start gap-3 rounded-2xl border border-sloth-leaf/30 bg-sloth-leaf/10 p-4">
+                    <Image
+                        alt=""
+                        className="h-auto w-14 shrink-0"
+                        height={877}
+                        sizes="56px"
+                        src="/images/sloth-mascot.png"
+                        width={900}
+                    />
+                    <p className="text-sm leading-relaxed text-sloth-forest">
+                        <span className="font-semibold">Comece pequeno.</span> Dois minutos que você
+                        faz todo dia valem mais que uma hora que fica para amanhã. Quando a planta
+                        firmar, dá para subir a régua.
+                    </p>
+                </div>
+            )}
 
-            {inFormation >= 2 ? (
+            {!habit && inFormation >= 2 ? (
                 <p className="rounded-2xl border border-sloth-amber/40 bg-sloth-amber/10 p-4 text-sm leading-relaxed text-sloth-ink">
                     Você já tem {inFormation} hábitos em formação (broto ou muda). Dá para plantar
                     mais, mas costuma ficar mais leve deixar esses firmarem primeiro.
@@ -231,7 +260,7 @@ export function NewHabitForm({ inFormation, onSubmit, pending }: NewHabitFormPro
             ) : null}
 
             <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-                <SubmitButton pending={pending} />
+                <SubmitButton editing={Boolean(habit)} pending={pending} />
             </div>
         </form>
     );

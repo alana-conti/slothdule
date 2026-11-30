@@ -187,6 +187,16 @@ export async function createHabit(input: HabitInput): Promise<Habit> {
     return mapHabit(row);
 }
 
+export async function updateHabit(habitId: string, input: HabitInput): Promise<Habit> {
+    await requireUser();
+    const row = await apiJson<HabitRow>(`/habits/${encodeURIComponent(habitId)}`, {
+        body: JSON.stringify(toPayload(input)),
+        method: "PATCH",
+    });
+
+    return mapHabit(row);
+}
+
 export async function deleteHabit(habitId: string) {
     await requireUser();
     const response = await apiFetch(`/habits/${encodeURIComponent(habitId)}`, {

@@ -11,6 +11,8 @@ aqui é puro: recebe a agenda e os check-ins e devolve o estado da planta.
   contam), a planta desce um estágio e fica a ¼ do degrau perdido de voltar.
   Nunca desce abaixo de broto.
 - Folga congela o dia: não é falta, não é cuidado.
+- Cuidado registrado nunca se perde: se a agenda mudar depois, um cuidado
+  num dia que saiu da agenda continua contando.
 - Teto: no máximo 10 Folhinhas por dia vindas de hábitos.
 """
 
@@ -115,25 +117,25 @@ def simulate(
 
     day = start_date
     while day <= through:
-        if is_scheduled(day, days):
-            status = checkins.get(day)
-            if status == "done":
-                state.growth += 1
-                state.total_checkins += 1
+        status = checkins.get(day)
+        # Cuidado conta mesmo fora da agenda atual: a agenda pode ter mudado depois.
+        if status == "done":
+            state.growth += 1
+            state.total_checkins += 1
+            state.misses_in_row = 0
+            new_stage = stage_for(state.growth, limits)
+            if new_stage > state.stage:
+                state.stage = new_stage
+                state.history.append(StageChange(day, new_stage, "up"))
+        elif status is None and day < today and is_scheduled(day, days):
+            state.misses_in_row += 1
+            if state.misses_in_row >= limit_misses:
                 state.misses_in_row = 0
-                new_stage = stage_for(state.growth, limits)
-                if new_stage > state.stage:
-                    state.stage = new_stage
-                    state.history.append(StageChange(day, new_stage, "up"))
-            elif status is None and day < today:
-                state.misses_in_row += 1
-                if state.misses_in_row >= limit_misses:
-                    state.misses_in_row = 0
-                    if state.stage > 0:
-                        state.growth = growth_after_regression(state.stage, limits)
-                        state.stage -= 1
-                        state.history.append(StageChange(day, state.stage, "down"))
-            # Folga: o dia fica congelado.
+                if state.stage > 0:
+                    state.growth = growth_after_regression(state.stage, limits)
+                    state.stage -= 1
+                    state.history.append(StageChange(day, state.stage, "down"))
+        # Folga (ou dia fora da agenda): o dia fica congelado.
         day += timedelta(days=1)
 
     return state
@@ -171,11 +173,11 @@ def day_status(
 ) -> DayStatus:
     if day > today:
         return "future"
+    status = checkins.get(day)
+    if status is not None:
+        return status  # Registro antigo continua visível mesmo se o dia saiu da agenda.
     if not is_scheduled(day, weekdays):
         return "off"
     if day < start_date:
         return "before"
-    status = checkins.get(day)
-    if status is not None:
-        return status
     return "pending" if day == today else "missed"

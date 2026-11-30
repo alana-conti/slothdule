@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { API_URL, E2E_TITLE_PREFIX, statusToast } from "./fixtures";
+import { API_URL, E2E_TITLE_PREFIX, statusToast, todayKey } from "./fixtures";
 
 /** Planta um hábito pelo pop-up da Visão geral e fecha o toast de confirmação. */
 async function plantHabit(page: Page, title: string) {
@@ -67,6 +67,41 @@ test.describe("rotina e hábitos", () => {
     await page.getByRole("button", { name: "Remover", exact: true }).click();
     await expect(page).toHaveURL(/\/routine\/garden/);
     await expect(page.getByRole("link", { name: title })).toHaveCount(0);
+  });
+
+  test("edita um hábito sem perder o cuidado já registrado", async ({ page }) => {
+    const title = `${E2E_TITLE_PREFIX} Ler ${Date.now()}`;
+    const edited = `${title} 10 páginas`;
+    await plantHabit(page, title);
+    await page.getByRole("button", { name: `Marcar como feito: ${title}` }).click();
+    await expect(statusToast(page, "Cuidado registrado")).toBeVisible();
+
+    await page.goto("/routine/garden");
+    await page.getByRole("link", { name: title }).click();
+    await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
+    await page.waitForLoadState("networkidle");
+
+    await page.getByRole("button", { name: "Editar hábito" }).click();
+    const dialog = page.getByRole("dialog", { name: "Ajustar o hábito" });
+    const titleField = dialog.getByLabel("Que hábito você quer cultivar?");
+    await expect(titleField).toHaveValue(title);
+    await titleField.fill(edited);
+    // Tira hoje da agenda: o cuidado de hoje continua contando.
+    const weekdayLabels = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"];
+    const isoWeekday = (new Date(`${todayKey()}T12:00:00Z`).getUTCDay() + 6) % 7;
+    await dialog.getByText(weekdayLabels[isoWeekday], { exact: true }).click();
+    await expect(
+      dialog.getByRole("checkbox", { name: weekdayLabels[isoWeekday], exact: true }),
+    ).not.toBeChecked();
+    await dialog.getByText("Período", { exact: true }).click();
+    await dialog.getByText("Tarde", { exact: true }).click();
+    await dialog.getByRole("button", { name: "Salvar alterações" }).click();
+
+    await expect(dialog).toBeHidden();
+    await expect(statusToast(page, "Hábito atualizado")).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: edited })).toBeVisible();
+    await expect(page.locator("main header span", { hasText: /^Tarde$/ })).toBeVisible();
+    await expect(page.getByText(/1 dia cuidado desde/)).toBeVisible();
   });
 
   test("folga hoje não conta como cuidado e pode ser desfeita", async ({ page }) => {

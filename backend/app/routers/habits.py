@@ -125,7 +125,7 @@ def _habit_out(
     }
 
 
-def _check_day(habit: models.Habit, day: date, today: date) -> None:
+def _check_day(habit: models.Habit, day: date, today: date, scheduled_only: bool = True) -> None:
     if day > today:
         raise HTTPException(status_code=400, detail="Esse dia ainda não chegou.")
     if day < today - timedelta(days=rules.CHECKIN_WINDOW_DAYS):
@@ -134,7 +134,7 @@ def _check_day(habit: models.Habit, day: date, today: date) -> None:
         )
     if day < habit.start_date:
         raise HTTPException(status_code=400, detail="O hábito ainda não existia nesse dia.")
-    if not rules.is_scheduled(day, habit.weekdays):
+    if scheduled_only and not rules.is_scheduled(day, habit.weekdays):
         raise HTTPException(status_code=400, detail="Esse dia não está na agenda do hábito.")
 
 
@@ -246,6 +246,7 @@ def update_habit(
     db: Session = Depends(get_db),
     user: models.User = Depends(get_current_user),
 ):
+    # Edita só a configuração: check-ins, Folhinhas e data de início ficam como estão.
     habit = _require_habit(db, user.id, habit_id)
     habit.title = payload.title
     habit.kind = payload.kind
@@ -347,7 +348,8 @@ def clear_checkin(
 ):
     habit = _require_habit(db, user.id, habit_id)
     today = rules.local_today()
-    _check_day(habit, day, today)
+    # Desfazer vale também para um registro em dia que saiu da agenda numa edição.
+    _check_day(habit, day, today, scheduled_only=False)
     row = (
         db.query(models.HabitCheckin)
         .filter(
