@@ -15,8 +15,7 @@ import {
     OPEN_NEW_TASK_EVENT,
     PRELOAD_NEW_TASK_EVENT,
 } from "@/features/tasks/new-task-events";
-import { QuickCapture } from "@/features/tasks/quick-capture";
-import { TaskForm } from "@/features/tasks/task-form";
+import { NewTaskForm } from "@/features/tasks/new-task-form";
 import {
     createTaskAction,
     listCategoriesAction,
@@ -32,8 +31,6 @@ export function NewTaskDialog() {
     // recebe hover/foco) e ficam em cache enquanto a página não for recarregada.
     const [categories, setCategories] = useState<Category[] | null>(null);
     const [loadFailed, setLoadFailed] = useState(false);
-    // O formulário detalhado começa recolhido; abre ao clicar no texto.
-    const [detailedOpen, setDetailedOpen] = useState(false);
     const loadingRef = useRef(false);
     const { toast } = useToast();
     const [error, setError] = useState<string | null>(null);
@@ -64,7 +61,6 @@ export function NewTaskDialog() {
         }
 
         setSession((current) => current + 1);
-        setDetailedOpen(false);
         setError(null);
         dialog.showModal();
         loadCategories();
@@ -147,7 +143,7 @@ export function NewTaskDialog() {
         <>
             <dialog
                 aria-labelledby="new-task-title"
-                className="m-auto max-h-[90vh] w-[min(42rem,calc(100vw-2rem))] overflow-y-auto rounded-card border border-sloth-border bg-sloth-card text-sloth-ink shadow-soft backdrop:bg-sloth-ink/40"
+                className="m-auto max-h-[90vh] w-[min(36rem,calc(100vw-2rem))] overflow-y-auto rounded-card border border-sloth-border bg-sloth-card text-sloth-ink shadow-soft backdrop:bg-sloth-ink/40"
                 id="nova-tarefa"
                 onClick={(event) => {
                     // Clique no fundo escurecido (o próprio <dialog>) fecha.
@@ -157,22 +153,17 @@ export function NewTaskDialog() {
                 }}
                 ref={dialogRef}
             >
-                <div aria-busy={pending} className="p-6 sm:p-8" key={session}>
-                    <div className="flex items-start justify-between gap-4">
-                        <div>
-                            <p className="text-xs font-semibold tracking-[0.18em] text-sloth-moss uppercase">
-                                Nova tarefa
-                            </p>
-                            <h2
-                                className="mt-2 text-2xl font-semibold text-sloth-ink"
-                                id="new-task-title"
-                            >
-                                O que precisa sair da cabeça?
-                            </h2>
-                        </div>
+                <div aria-busy={pending} className="p-5 sm:p-7" key={session}>
+                    <div className="flex items-center justify-between gap-4">
+                        <h2
+                            className="text-xs font-semibold tracking-[0.18em] text-sloth-moss uppercase"
+                            id="new-task-title"
+                        >
+                            Nova tarefa
+                        </h2>
                         <button
                             aria-label="Fechar"
-                            className="-mt-1 -mr-2 inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-xl text-xl text-sloth-muted transition hover:bg-sloth-beige"
+                            className="-mr-2 inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-xl text-xl text-sloth-muted transition hover:bg-sloth-beige"
                             onClick={closeDialog}
                             type="button"
                         >
@@ -180,72 +171,44 @@ export function NewTaskDialog() {
                         </button>
                     </div>
 
-                    <div className="mt-6 border-t border-sloth-border pt-6">
-                        {loadFailed ? (
-                            <div
-                                className="mb-4 rounded-2xl bg-sloth-terracotta/10 p-4 text-sm text-sloth-ink"
-                                role="alert"
+                    {loadFailed ? (
+                        <div
+                            className="mt-3 rounded-2xl bg-sloth-terracotta/10 p-4 text-sm text-sloth-ink"
+                            role="alert"
+                        >
+                            <p>Não foi possível carregar as categorias.</p>
+                            <button
+                                className="mt-3 min-h-10 cursor-pointer rounded-xl border border-sloth-border bg-sloth-card px-4 text-sm font-medium text-sloth-forest transition hover:bg-sloth-beige"
+                                onClick={loadCategories}
+                                type="button"
                             >
-                                <p>Não foi possível carregar as categorias.</p>
-                                <button
-                                    className="mt-3 min-h-10 cursor-pointer rounded-xl border border-sloth-border bg-sloth-card px-4 text-sm font-medium text-sloth-forest transition hover:bg-sloth-beige"
-                                    onClick={loadCategories}
-                                    type="button"
+                                Tentar de novo
+                            </button>
+                        </div>
+                    ) : null}
+                    {categories !== null && categories.length === 0 ? (
+                        <p className="mt-3 rounded-2xl bg-sloth-beige/50 p-4 text-sloth-muted">
+                            Nenhuma categoria disponível. Execute o seed do
+                            Supabase antes de criar tarefas.
+                        </p>
+                    ) : (
+                        <>
+                            {error ? (
+                                <p
+                                    className="mt-3 rounded-2xl border border-sloth-terracotta/30 bg-sloth-terracotta/10 px-4 py-3 text-sm text-sloth-ink"
+                                    ref={errorRef}
+                                    role="alert"
                                 >
-                                    Tentar de novo
-                                </button>
-                            </div>
-                        ) : null}
-                        {categories !== null && categories.length === 0 ? (
-                            <p className="rounded-2xl bg-sloth-beige/50 p-4 text-sloth-muted">
-                                Nenhuma categoria disponível. Execute o seed do
-                                Supabase antes de criar tarefas.
-                            </p>
-                        ) : (
-                            <>
-                                {error ? (
-                                    <p
-                                        className="mb-4 rounded-2xl border border-sloth-terracotta/30 bg-sloth-terracotta/10 px-4 py-3 text-sm text-sloth-ink"
-                                        ref={errorRef}
-                                        role="alert"
-                                    >
-                                        {error}
-                                    </p>
-                                ) : null}
-                                <QuickCapture
-                                    categories={categories}
-                                    onSubmit={handleSubmit}
-                                />
-                                <div className="relative flex items-center py-4">
-                                    <div className="flex-grow border-t border-sloth-border/40"></div>
-                                    <button
-                                        aria-controls="new-task-detailed-form"
-                                        aria-expanded={detailedOpen}
-                                        className="mx-4 flex-shrink cursor-pointer rounded-lg bg-sloth-card px-2 py-1 text-xs font-medium text-sloth-muted transition hover:text-sloth-forest"
-                                        onClick={() =>
-                                            setDetailedOpen((open) => !open)
-                                        }
-                                        type="button"
-                                    >
-                                        ou use o formulário detalhado
-                                        <span aria-hidden="true">
-                                            {detailedOpen ? " ▴" : " ▾"}
-                                        </span>
-                                    </button>
-                                    <div className="flex-grow border-t border-sloth-border/40"></div>
-                                </div>
-                                <div hidden={!detailedOpen} id="new-task-detailed-form">
-                                    {detailedOpen ? (
-                                        <TaskForm
-                                            categories={categories}
-                                            onSubmit={handleSubmit}
-                                            submitLabel="Criar tarefa"
-                                        />
-                                    ) : null}
-                                </div>
-                            </>
-                        )}
-                    </div>
+                                    {error}
+                                </p>
+                            ) : null}
+                            <NewTaskForm
+                                categories={categories}
+                                onSubmit={handleSubmit}
+                                pending={pending}
+                            />
+                        </>
+                    )}
                 </div>
             </dialog>
         </>

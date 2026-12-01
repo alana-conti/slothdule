@@ -1,9 +1,9 @@
 import { expect, test } from "@playwright/test";
 
 import {
-  E2E_CATEGORY_NAME,
   expectToast,
-  openDetailedForm,
+  fillNewTask,
+  newTaskDialog,
   taskCard,
   todayKey,
   uniqueTitle,
@@ -18,15 +18,11 @@ test.describe("sem pressa", () => {
     await page.goto("/later");
     await page.waitForLoadState("networkidle");
     await page.getByRole("button", { name: "Nova tarefa" }).click();
-    const dialog = page.getByRole("dialog", {
-      name: "O que precisa sair da cabeça?",
-    });
-    await openDetailedForm(dialog);
-    await dialog.getByLabel("Título").fill(title);
-    await dialog
-      .getByLabel("Categoria")
-      .selectOption({ label: E2E_CATEGORY_NAME });
-    // Prazo em branco = Sem pressa.
+    const dialog = newTaskDialog(page);
+    await fillNewTask(dialog, { title });
+    // Sem data = Sem pressa.
+    await dialog.getByRole("button", { name: /^Prazo:/ }).click();
+    await dialog.getByRole("option", { name: "Sem data" }).click();
     await dialog.getByRole("button", { name: "Criar tarefa" }).click();
 
     await expectToast(page, "Tarefa criada");
@@ -62,13 +58,12 @@ test.describe("sem pressa", () => {
     await page.goto("/today");
     await page.waitForLoadState("networkidle");
     await page.getByRole("button", { name: "Nova tarefa" }).click();
-    await page
-      .getByLabel("Descreva a tarefa rápida")
-      .fill("Estudar embeddings algum dia");
+    const dialog = newTaskDialog(page);
+    await dialog.getByLabel("Título").fill("Estudar embeddings algum dia");
 
-    await expect(page.locator("#suggested-date")).toHaveValue("");
-    await expect(page.locator("#suggested-title")).toHaveValue(
-      "Estudar embeddings",
-    );
+    await expect(
+      dialog.getByRole("button", { name: "Prazo: Sem data" }),
+    ).toBeVisible();
+    await expect(dialog).toContainText("Fica como “Estudar embeddings”");
   });
 });

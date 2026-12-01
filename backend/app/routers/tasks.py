@@ -73,7 +73,7 @@ def list_tasks(db: Session = Depends(get_db), user: models.User = Depends(get_cu
 
 @router.post("", response_model=schemas.TaskOut, status_code=201)
 def create_task(
-    payload: schemas.TaskIn,
+    payload: schemas.TaskCreateIn,
     db: Session = Depends(get_db),
     user: models.User = Depends(get_current_user),
 ):
@@ -99,6 +99,10 @@ def create_task(
     )
     db.add(task)
     db.flush()
+    db.add_all(
+        models.Subtask(user_id=user.id, task_id=task.id, title=title, position=position)
+        for position, title in enumerate(payload.subtasks)
+    )
     if task.status == models.TaskStatus.done:
         award_completion_leaves(db, task)
     db.commit()

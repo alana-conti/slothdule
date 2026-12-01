@@ -122,6 +122,19 @@ class TaskIn(BaseModel):
     pause_reason: str | None = Field(default=None, max_length=500)
 
 
+class TaskCreateIn(TaskIn):
+    # Passos já anotados na criação; vazios são ignorados.
+    subtasks: list[str] = Field(default_factory=list, max_length=50)
+
+    @field_validator("subtasks")
+    @classmethod
+    def _clean_subtasks(cls, value: list[str]) -> list[str]:
+        cleaned = [title.strip() for title in value if title.strip()]
+        if any(len(title) > 500 for title in cleaned):
+            raise ValueError("Cada passo pode ter até 500 caracteres.")
+        return cleaned
+
+
 class DayPlanIn(BaseModel):
     # A ordem da lista é a ordem do plano.
     task_ids: list[UUID] = Field(max_length=500)

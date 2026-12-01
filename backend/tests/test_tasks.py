@@ -70,6 +70,34 @@ def test_create_validation(user_client):
     assert r.status_code == 422
 
 
+def test_create_with_subtasks_keeps_order_and_skips_blank(user_client):
+    cat = category_id(user_client)
+    r = user_client.post(
+        "/tasks",
+        json={"category_id": cat, "title": "Com passos", "subtasks": [" Ligar ", "", "  ", "Enviar"]},
+    )
+    assert r.status_code == 201
+    subtasks = user_client.get(f"/tasks/{r.json()['id']}/subtasks").json()
+    assert [(s["title"], s["position"], s["is_done"]) for s in subtasks] == [
+        ("Ligar", 0, False),
+        ("Enviar", 1, False),
+    ]
+
+
+def test_create_with_subtasks_validation(user_client):
+    cat = category_id(user_client)
+    base = {"category_id": cat, "title": "ok"}
+
+    r = user_client.post("/tasks", json={**base, "subtasks": ["x" * 501]})
+    assert r.status_code == 422
+
+    r = user_client.post("/tasks", json={**base, "subtasks": ["passo"] * 51})
+    assert r.status_code == 422
+
+    # Erro de validação não deixa tarefa pela metade.
+    assert user_client.get("/tasks").json() == []
+
+
 def test_create_rejects_other_users_relations(user_client, second_user_client):
     other_cat = second_user_client.post(
         "/categories", json={"name": "Alheia", "slug": unique("slug")}

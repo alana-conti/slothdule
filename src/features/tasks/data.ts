@@ -173,12 +173,15 @@ export async function getTask(taskId: string): Promise<Task | null> {
   }
 }
 
-export async function createTask(input: TaskInput): Promise<Task> {
+export async function createTask(
+  input: TaskInput,
+  subtasks: string[] = [],
+): Promise<Task> {
   await requireUserId();
 
   try {
     const row = await apiJson<TaskRow>("/tasks", {
-      body: JSON.stringify(toTaskPayload(input)),
+      body: JSON.stringify({ ...toTaskPayload(input), subtasks }),
       method: "POST",
     });
     return mapTask(row);

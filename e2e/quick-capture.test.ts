@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { E2E_TITLE_PREFIX } from "./fixtures";
+import { E2E_TITLE_PREFIX, newTaskDialog, statusToast } from "./fixtures";
 
 test.describe("captura rápida", () => {
   test.beforeEach(async ({ page }) => {
@@ -10,58 +10,46 @@ test.describe("captura rápida", () => {
     await page.getByRole("button", { name: "Nova tarefa" }).click();
   });
 
-  test("interpreta texto livre e cria a tarefa", async ({ page }) => {
-    await page
-      .getByLabel("Descreva a tarefa rápida")
-      // Com o prefixo [e2e], a limpeza do fim da suíte apaga a tarefa criada.
-      .fill(`${E2E_TITLE_PREFIX} Revisar proposta da POC urgente ${Date.now().toString(36)}`);
+  test("interpreta texto livre e cria a tarefa com o título limpo", async ({
+    page,
+  }) => {
+    const dialog = newTaskDialog(page);
+    const id = Date.now().toString(36);
+    // Com o prefixo [e2e], a limpeza do fim da suíte apaga a tarefa criada.
+    await dialog
+      .getByLabel("Título")
+      .fill(`${E2E_TITLE_PREFIX} Revisar proposta da POC urgente ${id}`);
 
-    // Sugestão estruturada derivada do texto
-    await expect(page.locator("#suggested-title")).not.toHaveValue("");
-    await expect(page.locator("#suggested-priority")).toHaveValue("high");
-    await expect(page.locator("#suggested-date")).not.toHaveValue("");
+    const cleanTitle = `${E2E_TITLE_PREFIX} Revisar proposta da POC ${id}`;
+    await expect(dialog.getByRole("button", { name: "Prioridade: Alta" })).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "Prazo: Hoje" })).toBeVisible();
+    await expect(dialog).toContainText(`Fica como “${cleanTitle}”`);
 
-    const suggestedTitle = await page
-      .locator("#suggested-title")
-      .evaluate((element) => (element as HTMLInputElement).value);
+    await dialog.getByRole("button", { name: "Criar tarefa" }).click();
 
-    await page.getByRole("button", { name: "Confirmar e Criar" }).click();
-
+    await expect(statusToast(page, "Tarefa criada")).toBeVisible();
     await expect(
-      page.getByRole("status").filter({ hasText: "Tarefa criada" }),
-    ).toBeVisible();
-    await expect(
-      page.getByRole("heading", { name: suggestedTitle, exact: true }),
+      page.getByRole("heading", { name: cleanTitle, exact: true }),
     ).toBeVisible();
   });
 
-  // Nota: o parsing do app usa \b com palavras acentuadas ("amanhã", "crítico"),
-  // que nunca casam em JS (ã/í não são word chars). A variante sem acento casará.
-  test("palavras de prazo definem a data e limpa o título", async ({
-    page,
-  }) => {
-    await page
-      .getByLabel("Descreva a tarefa rápida")
-      .fill("Enviar relatório amanha");
+  test("palavras acentuadas de prazo também valem", async ({ page }) => {
+    const dialog = newTaskDialog(page);
+    await dialog.getByLabel("Título").fill("Enviar relatório amanhã");
 
-    const suggestedDate = await page
-      .locator("#suggested-date")
-      .evaluate((element) => (element as HTMLInputElement).value);
-    const suggestedTitle = await page
-      .locator("#suggested-title")
-      .evaluate((element) => (element as HTMLInputElement).value);
+    await expect(dialog.getByRole("button", { name: "Prazo: Amanhã" })).toBeVisible();
+    await expect(dialog).toContainText("Fica como “Enviar relatório”");
+  });
 
-    const tomorrow = new Date();
-    tomorrow.setDate(tomorrow.getDate() + 1);
-    const tomorrowKey = new Intl.DateTimeFormat("en-CA", {
-      day: "2-digit",
-      month: "2-digit",
-      year: "numeric",
-      timeZone: "America/Sao_Paulo",
-    }).format(tomorrow);
+  test("a escolha manual vence o texto digitado depois", async ({ page }) => {
+    const dialog = newTaskDialog(page);
+    const title = dialog.getByLabel("Título");
+    await title.fill("Pagar boleto urgente");
 
-    expect(suggestedDate).toBe(tomorrowKey);
-    expect(suggestedTitle).toContain("Enviar relatório");
-    expect(suggestedTitle).not.toContain("amanha");
+    await dialog.getByRole("button", { name: "Prioridade: Alta" }).click();
+    await dialog.getByRole("option", { name: "Baixa" }).click();
+    await title.pressSequentially(" crítico");
+
+    await expect(dialog.getByRole("button", { name: "Prioridade: Baixa" })).toBeVisible();
   });
 });

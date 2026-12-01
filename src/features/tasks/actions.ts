@@ -137,7 +137,11 @@ export async function createTaskAction(
   let task;
 
   try {
-    task = await createTask(parseTaskInput(formData));
+    const subtasks = formData
+      .getAll("subtasks")
+      .map((value) => String(value).trim())
+      .filter(Boolean);
+    task = await createTask(parseTaskInput(formData), subtasks);
   } catch (error) {
     return {
       ok: false,

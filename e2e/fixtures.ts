@@ -4,7 +4,7 @@ import { expect, type Locator, type Page } from "@playwright/test";
 export const E2E_EMAIL = "e2e@slothdule.dev";
 export const E2E_PASSWORD = "slothdule-e2e-123456";
 export const E2E_TITLE_PREFIX = "[e2e]";
-// Categoria criada pelo setup para o formulário detalhado (obrigatória).
+// Categoria criada pelo setup, escolhida nas tarefas criadas pelos testes.
 export const E2E_CATEGORY_NAME = "E2E";
 
 export const API_URL = process.env.E2E_API_URL ?? "http://localhost:8002";
@@ -34,11 +34,26 @@ export function todayKey(offsetDays = 0) {
   return `${values.get("year")}-${values.get("month")}-${values.get("day")}`;
 }
 
-/** O formulário detalhado começa recolhido: abre pelo texto do divisor. */
-export async function openDetailedForm(dialog: Locator) {
+export function newTaskDialog(page: Page) {
+  return page.getByRole("dialog", { name: "Nova tarefa" });
+}
+
+/** Preenche a nova tarefa: título, categoria E2E e, se vier, um prazo exato. */
+export async function fillNewTask(
+  dialog: Locator,
+  options: { title: string; dueDate?: string },
+) {
+  await dialog.getByLabel("Título").fill(options.title);
+  await dialog.getByRole("button", { name: /^Categoria:/ }).click();
   await dialog
-    .getByRole("button", { name: /formulário detalhado/ })
+    .getByRole("option", { name: E2E_CATEGORY_NAME, exact: true })
     .click();
+
+  if (options.dueDate !== undefined) {
+    await dialog.getByRole("button", { name: /^Prazo:/ }).click();
+    await dialog.getByRole("option", { name: "Outra data" }).click();
+    await dialog.getByLabel("Data do prazo").fill(options.dueDate);
+  }
 }
 
 export function taskCard(page: Page, title: string) {
@@ -60,15 +75,9 @@ export async function createTaskByForm(
   await page.waitForLoadState("networkidle");
 
   await page.getByRole("button", { name: "Nova tarefa" }).click();
-  const section = page.getByRole("dialog", { name: "O que precisa sair da cabeça?" });
-  await openDetailedForm(section);
-  await section.getByLabel("Título").fill(options.title);
-  await section
-    .getByLabel("Categoria")
-    .selectOption({ label: E2E_CATEGORY_NAME });
-  await section.getByLabel("Prazo").fill(options.dueDate);
-
-  await section.getByRole("button", { name: "Criar tarefa" }).click();
+  const dialog = newTaskDialog(page);
+  await fillNewTask(dialog, options);
+  await dialog.getByRole("button", { name: "Criar tarefa" }).click();
 
   await expectToastAndOpenTask(page, "Tarefa criada", options.title);
 }

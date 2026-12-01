@@ -27,8 +27,7 @@ import { useDayPlanActions } from "@/features/tasks/day-plan-actions";
 import { PauseReasonDialog } from "@/features/tasks/pause-reason-dialog";
 import {
     TaskFieldEditor,
-    priorityDotClasses,
-    priorityLabels,
+    priorityOptions,
 } from "@/features/tasks/task-field-editor";
 import type { TaskEditableField } from "@/features/tasks/task-field-editor";
 import { TaskForm } from "@/features/tasks/task-form";
@@ -39,7 +38,6 @@ import {
 } from "@/features/tasks/today";
 import type { PriorityScoreResult } from "@/lib/priority";
 import { playCompletionSound, playDayCompleteSound } from "@/lib/audio/sounds";
-import { taskPriorities } from "@/types/tasks";
 import type { Category, Task, TaskStatus } from "@/types/tasks";
 
 /** Papel da linha no Plano do dia (tela Hoje). */
@@ -108,17 +106,6 @@ function formatSchedule(task: Task) {
 
     return `${formatEstimatedMinutes(task.estimatedMinutes)} estimados`;
 }
-
-const priorityOptions = taskPriorities.map((value) => ({
-    label: priorityLabels[value],
-    leading: (
-        <span
-            aria-hidden="true"
-            className={`size-2 shrink-0 rounded-full ${priorityDotClasses[value]}`}
-        />
-    ),
-    value,
-}));
 
 const metaChipClasses =
     "-mx-1.5 inline-flex min-h-6 cursor-pointer items-center gap-1.5 rounded-full px-1.5 py-0.5 transition hover:bg-sloth-moss/25 hover:text-sloth-forest hover:ring-1 hover:ring-sloth-moss/60 disabled:cursor-wait";

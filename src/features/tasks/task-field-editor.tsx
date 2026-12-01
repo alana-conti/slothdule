@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 import type { FormEvent } from "react";
 
 import type { TaskFieldsPatch } from "@/features/tasks/actions";
-import type { TaskPriority } from "@/types/tasks";
+import { taskPriorities, type TaskPriority } from "@/types/tasks";
 
 export type TaskEditableField = "due" | "estimate";
 
@@ -45,6 +45,17 @@ const cancelClasses =
  * Editor compacto de um único campo da tarefa, mostrado logo abaixo da linha.
  * Prazo e estimativa pedem confirmação antes de salvar.
  */
+export const priorityOptions = taskPriorities.map((value) => ({
+    label: priorityLabels[value],
+    leading: (
+        <span
+            aria-hidden="true"
+            className={`size-2 shrink-0 rounded-full ${priorityDotClasses[value]}`}
+        />
+    ),
+    value,
+}));
+
 export function TaskFieldEditor({
     disabled,
     dueDate,

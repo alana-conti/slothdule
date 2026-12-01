@@ -174,3 +174,11 @@ Visual sugerido:
 - **Sugestão x plano:** o que já está no plano é card branco quente, sólido. Sugestão ainda não decidida é card **pontilhado** (borda de 2px tracejada) e translúcido, deixando o verde aparecer, com dois botões de texto: **Aceitar** (cheio, verde floresta) e **Hoje não** (contorno). A borda pontilhada é verde floresta, âmbar se a tarefa ficou de antes.
 - A sugestão de adiantar uma tarefa futura é a exceção, para ficar claro que é especial: **fundo dourado de verdade** (degradê sólido de dourado folha claro para mais cheio, sem animação), borda dourada contínua de 2px, sombra leve e etiqueta "🍃 Adiantar" em dourado cheio com texto escuro. O "Aceitar" segue verde floresta: verde com dourado. No plano, a tarefa aceita mantém só a etiqueta dourada "Adiantada".
 - O dourado não é alerta nem prioridade: marca "um passo à frente", sempre com o motivo em texto.
+
+## 13. Nova tarefa
+
+- Um formulário só (`src/features/tasks/new-task-form.tsx`), sem "captura rápida" e "formulário detalhado" separados. O título é o campo principal, grande e sem borda; a pergunta "O que precisa sair da cabeça?" é o placeholder.
+- O texto livre continua preenchendo prazo, prioridade e categoria (`quick-parse.ts`), mostrados como chips (`ChipSelect`, o mesmo da linha da tarefa). Uma linha curta diz o que foi entendido e como o título fica salvo. A escolha manual num chip vence o texto digitado depois.
+- Horário, início, estimativa e contexto ficam atrás de um chip tracejado. Status não aparece na criação: toda tarefa nasce "A fazer".
+- Observações e passos (subtarefas) são opcionais e ocupam uma linha cada até serem usados. Nos passos, Enter cria a próxima linha, Backspace numa linha vazia a apaga e colar uma lista vira um passo por linha. Tudo vai num único pedido à API.
+- A modal espera a API antes de fechar (exceção combinada à interface instantânea): o toast "Tarefa criada" só aparece quando a tarefa existe.
