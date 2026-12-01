@@ -79,7 +79,7 @@ test.describe("modo foco (pomodoro)", () => {
 
     // Digitando no pop-up de nova tarefa, F é só uma letra.
     await page.keyboard.press("n");
-    const dialog = page.getByRole("dialog", { name: "O que precisa sair da cabeça?" });
+    const dialog = page.getByRole("dialog", { name: "Nova tarefa" });
     await expect(dialog).toBeVisible();
     await page.keyboard.type("foco");
     await expect(focusPanel(page)).toBeHidden();

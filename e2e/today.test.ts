@@ -107,7 +107,7 @@ test.describe("tela Hoje", () => {
       Number((await counter.textContent())?.split(" ")[0]);
     const before = await readCount();
 
-    const title = uniqueTitle("Concluída hoje");
+    const title = uniqueTitle("Terminada no dia");
     await createTaskByForm(page, { title, dueDate: todayKey() });
     await taskCard(page, title)
       .getByRole("button", { name: "Concluir tarefa", exact: true })

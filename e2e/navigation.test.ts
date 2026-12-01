@@ -60,7 +60,7 @@ test.describe("barra inferior no celular", () => {
 
     await page.getByRole("button", { name: "Nova tarefa" }).click();
     await expect(
-      page.getByRole("dialog", { name: "O que precisa sair da cabeça?" }),
+      page.getByRole("dialog", { name: "Nova tarefa" }),
     ).toBeVisible();
   });
 });
