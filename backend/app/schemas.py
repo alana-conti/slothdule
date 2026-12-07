@@ -13,7 +13,6 @@ from app.models import (
     RewardRedemptionStatus,
     TaskPriority,
     TaskStatus,
-    WorkContext,
 )
 
 
@@ -109,7 +108,6 @@ class TaskIn(BaseModel):
     category_id: UUID
     title: str = Field(min_length=1, max_length=500)
     description: str | None = None
-    work_context: WorkContext = WorkContext.personal
     status: TaskStatus = TaskStatus.todo
     priority: TaskPriority = TaskPriority.medium
     start_date: date | None = None
@@ -157,7 +155,6 @@ class TaskOut(BaseModel):
     project_id: UUID | None = None
     title: str
     description: str | None = None
-    work_context: WorkContext
     status: TaskStatus
     priority: TaskPriority
     start_date: date | None = None
@@ -169,6 +166,8 @@ class TaskOut(BaseModel):
     pause_reason: str | None = None
     plan_date: date | None = None
     plan_position: int | None = None
+    subtask_total: int = 0
+    subtask_done: int = 0
     created_at: datetime
     updated_at: datetime
 

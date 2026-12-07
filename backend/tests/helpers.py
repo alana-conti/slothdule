@@ -14,7 +14,6 @@ TASK_FIELDS = (
     "category_id",
     "title",
     "description",
-    "work_context",
     "status",
     "priority",
     "start_date",

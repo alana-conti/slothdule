@@ -6,15 +6,9 @@ export const taskStatuses = [
   "done",
   "archived",
 ] as const;
-export const workContexts = [
-  "personal",
-  "internal_work",
-  "client_work",
-] as const;
 
 export type TaskPriority = (typeof taskPriorities)[number];
 export type TaskStatus = (typeof taskStatuses)[number];
-export type WorkContext = (typeof workContexts)[number];
 
 export type Category = {
   id: string;
@@ -29,7 +23,6 @@ export type Task = {
   categoryId: string;
   title: string;
   description: string | null;
-  workContext: WorkContext;
   status: TaskStatus;
   priority: TaskPriority;
   startDate: string | null;
@@ -47,6 +40,9 @@ export type Task = {
    */
   planDate: string | null;
   planPosition: number | null;
+  /** Passos da tarefa: o card mostra "feitos/total" sem buscar a lista. */
+  subtaskTotal: number;
+  subtaskDone: number;
   clientId: string | null;
   projectId: string | null;
   createdAt: string;
@@ -57,7 +53,6 @@ export type TaskInput = {
   categoryId: string;
   title: string;
   description: string | null;
-  workContext: WorkContext;
   status: TaskStatus;
   priority: TaskPriority;
   startDate: string | null;

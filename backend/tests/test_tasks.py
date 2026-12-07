@@ -84,6 +84,22 @@ def test_create_with_subtasks_keeps_order_and_skips_blank(user_client):
     ]
 
 
+def test_task_carries_subtask_counts(user_client):
+    cat = category_id(user_client)
+    task = user_client.post(
+        "/tasks", json={"category_id": cat, "title": "Contar", "subtasks": ["a", "b", "c"]}
+    ).json()
+    assert (task["subtask_total"], task["subtask_done"]) == (3, 0)
+
+    first = user_client.get(f"/tasks/{task['id']}/subtasks").json()[0]
+    user_client.patch(f"/subtasks/{first['id']}/done", json={"is_done": True})
+
+    listed = next(t for t in user_client.get("/tasks").json() if t["id"] == task["id"])
+    assert (listed["subtask_total"], listed["subtask_done"]) == (3, 1)
+    plain = make_task(user_client)
+    assert (plain["subtask_total"], plain["subtask_done"]) == (0, 0)
+
+
 def test_create_with_subtasks_validation(user_client):
     cat = category_id(user_client)
     base = {"category_id": cat, "title": "ok"}

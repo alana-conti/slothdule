@@ -88,7 +88,6 @@ def create_task(
         project_id=payload.project_id,
         title=payload.title.strip(),
         description=payload.description,
-        work_context=payload.work_context,
         status=payload.status,
         priority=payload.priority,
         start_date=payload.start_date,
@@ -136,7 +135,6 @@ def update_task(
     task.project_id = payload.project_id
     task.title = payload.title.strip()
     task.description = payload.description
-    task.work_context = payload.work_context
     task.status = payload.status
     task.priority = payload.priority
     task.start_date = payload.start_date

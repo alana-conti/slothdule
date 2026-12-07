@@ -21,7 +21,6 @@ import { isDayComplete } from "@/features/tasks/today";
 import {
   taskPriorities,
   taskStatuses,
-  workContexts,
   type TaskInput,
 } from "@/types/tasks";
 
@@ -67,7 +66,6 @@ function parseTaskInput(formData: FormData): TaskInput {
   const categoryId = getText(formData, "categoryId");
   const priority = getText(formData, "priority");
   const status = getText(formData, "status") || "todo";
-  const workContext = getText(formData, "workContext") || "personal";
 
   if (!title || !categoryId) {
     throw new Error("Preencha título e categoria.");
@@ -81,10 +79,6 @@ function parseTaskInput(formData: FormData): TaskInput {
     throw new Error("Status inválido.");
   }
 
-  if (!workContexts.includes(workContext as TaskInput["workContext"])) {
-    throw new Error("Contexto inválido.");
-  }
-
   return {
     title,
     categoryId,
@@ -92,7 +86,6 @@ function parseTaskInput(formData: FormData): TaskInput {
     dueDate: getOptionalText(formData, "dueDate"),
     priority: priority as TaskInput["priority"],
     status: status as TaskInput["status"],
-    workContext: workContext as TaskInput["workContext"],
     description: getOptionalText(formData, "description"),
     startDate: getOptionalText(formData, "startDate"),
     dueTime: getOptionalText(formData, "dueTime"),
@@ -157,10 +150,6 @@ export async function createTaskAction(
   return { ok: true, taskId: task.id, title: task.title };
 }
 
-export type TaskActionResult =
-  | { ok: true; title: string; leavesAwarded: number }
-  | { ok: false; error: string };
-
 export type TaskStatusActionResult =
   | {
       ok: true;
@@ -197,7 +186,6 @@ async function applyTaskStatus(
     categoryId: task.categoryId,
     title: task.title,
     description: task.description,
-    workContext: task.workContext,
     status: status as TaskInput["status"],
     priority: task.priority,
     startDate: task.startDate,
@@ -215,10 +203,12 @@ export type TaskFieldsPatch = Partial<
   Pick<
     TaskInput,
     | "categoryId"
+    | "description"
     | "dueDate"
     | "dueTime"
     | "estimatedMinutes"
     | "priority"
+    | "startDate"
     | "title"
   >
 >;
@@ -234,6 +224,14 @@ function validateFieldsPatch(patch: TaskFieldsPatch) {
     if (title.length > 500) {
       throw new Error("O título pode ter até 500 caracteres.");
     }
+  }
+
+  if (
+    patch.startDate !== undefined &&
+    patch.startDate !== null &&
+    !/^\d{4}-\d{2}-\d{2}$/.test(patch.startDate)
+  ) {
+    throw new Error("Informe um início válido.");
   }
 
   if (
@@ -272,7 +270,7 @@ function validateFieldsPatch(patch: TaskFieldsPatch) {
   }
 }
 
-/** Muda prioridade, categoria, prazo ou estimativa, preservando o resto. */
+/** Muda campos soltos da tarefa (direto no card), preservando o resto. */
 export async function updateTaskFieldsAction(
   taskId: string,
   patch: TaskFieldsPatch,
@@ -289,11 +287,14 @@ export async function updateTaskFieldsAction(
     await updateTask(taskId, {
       categoryId: patch.categoryId ?? task.categoryId,
       title: patch.title?.trim() ?? task.title,
-      description: task.description,
-      workContext: task.workContext,
+      description:
+        patch.description !== undefined
+          ? patch.description?.trim() || null
+          : task.description,
       status: task.status,
       priority: patch.priority ?? task.priority,
-      startDate: task.startDate,
+      startDate:
+        patch.startDate !== undefined ? patch.startDate : task.startDate,
       dueDate: patch.dueDate !== undefined ? patch.dueDate : task.dueDate,
       dueTime: patch.dueTime !== undefined ? patch.dueTime : task.dueTime,
       estimatedMinutes:
@@ -305,25 +306,6 @@ export async function updateTaskFieldsAction(
     revalidatePath("/", "layout");
 
     return { ok: true };
-  } catch (error) {
-    return {
-      ok: false,
-      error: errorMessage(error, "Não foi possível atualizar a tarefa."),
-    };
-  }
-}
-
-/** Edição a partir da lista: devolve o resultado em vez de redirecionar. */
-export async function updateTaskAction(
-  formData: FormData,
-): Promise<TaskActionResult> {
-  try {
-    const input = parseTaskInput(formData);
-    const result = await updateTask(getTaskId(formData), input);
-
-    revalidatePath("/", "layout");
-
-    return { ok: true, title: input.title, leavesAwarded: result.leavesAwarded };
   } catch (error) {
     return {
       ok: false,

@@ -26,10 +26,11 @@ from sqlalchemy import (
     Time,
     UniqueConstraint,
     func,
+    select,
     text,
 )
 from sqlalchemy.dialects.postgresql import ARRAY, UUID
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, column_property, mapped_column, relationship
 
 from app.db import Base
 
@@ -57,12 +58,6 @@ class TaskPriority(str, enum.Enum):
     medium = "medium"
     high = "high"
     critical = "critical"
-
-
-class WorkContext(str, enum.Enum):
-    personal = "personal"
-    internal_work = "internal_work"
-    client_work = "client_work"
 
 
 class AttachmentType(str, enum.Enum):
@@ -276,9 +271,6 @@ class Task(Base):
     )
     title: Mapped[str] = mapped_column(Text, nullable=False)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
-    work_context: Mapped[WorkContext] = mapped_column(
-        SAEnum(WorkContext, name="work_context"), server_default=text("'personal'"), nullable=False
-    )
     status: Mapped[TaskStatus] = mapped_column(
         SAEnum(TaskStatus, name="task_status"), server_default=text("'todo'"), nullable=False
     )
@@ -351,6 +343,16 @@ class Subtask(Base):
         Index("subtasks_user_idx", "user_id"),
     )
 
+
+# Contagem de passos que vai junto com a tarefa: o card mostra "1/3 passos" sem buscar a lista.
+Task.subtask_total = column_property(
+    select(func.count(Subtask.id)).where(Subtask.task_id == Task.id).scalar_subquery()
+)
+Task.subtask_done = column_property(
+    select(func.count(Subtask.id))
+    .where(Subtask.task_id == Task.id, Subtask.is_done.is_(True))
+    .scalar_subquery()
+)
 
 class Reminder(Base):
     __tablename__ = "reminders"

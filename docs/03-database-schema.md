@@ -32,12 +32,6 @@ Princípios:
 - `high`
 - `critical`
 
-### work_context
-
-- `personal`
-- `internal_work`
-- `client_work`
-
 ### attachment_type
 
 - `link`
@@ -151,7 +145,6 @@ Tabela principal.
 | project_id | uuid | opcional |
 | title | text | obrigatório |
 | description | text | opcional |
-| work_context | work_context | pessoal, trabalho interno ou cliente |
 | status | task_status | padrão: todo |
 | priority | task_priority | padrão: medium |
 | start_date | date | início planejado |

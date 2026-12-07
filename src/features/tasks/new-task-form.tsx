@@ -9,9 +9,11 @@ import {
     shiftDateKey,
     type CategoryHint,
 } from "@/features/tasks/quick-parse";
-import { priorityOptions } from "@/features/tasks/task-field-editor";
+import {
+    priorityOptions,
+} from "@/features/tasks/task-field-editor";
 import { getTodayDateKey } from "@/features/tasks/today";
-import type { Category, TaskPriority, WorkContext } from "@/types/tasks";
+import type { Category, TaskPriority } from "@/types/tasks";
 
 type NewTaskFormProps = {
     /** `null` enquanto as categorias carregam. */
@@ -28,12 +30,6 @@ const chip =
 const extraField =
     "min-h-9 w-full rounded-xl border border-sloth-border bg-sloth-card px-3 text-sm outline-none focus:border-sloth-moss focus:ring-3 focus:ring-sloth-moss/15";
 const extraLabel = "mb-1 block text-xs font-medium text-sloth-muted";
-
-const contextOptions: { label: string; value: WorkContext }[] = [
-    { label: "Pessoal", value: "personal" },
-    { label: "Trabalho interno", value: "internal_work" },
-    { label: "Trabalho para cliente", value: "client_work" },
-];
 
 function resolveCategoryId(categories: Category[] | null, hint: CategoryHint) {
     if (!categories) {
@@ -72,7 +68,6 @@ export function NewTaskForm({ categories, onSubmit, pending }: NewTaskFormProps)
     const [pickDate, setPickDate] = useState(false);
     const [priorityOverride, setPriorityOverride] = useState<TaskPriority | null>(null);
     const [categoryOverride, setCategoryOverride] = useState<string | null>(null);
-    const [workContext, setWorkContext] = useState<WorkContext>("personal");
     const [showMore, setShowMore] = useState(false);
     const [steps, setSteps] = useState<Step[]>([]);
 
@@ -197,7 +192,6 @@ export function NewTaskForm({ categories, onSubmit, pending }: NewTaskFormProps)
             <input name="priority" type="hidden" value={priority} />
             <input name="dueDate" type="hidden" value={dueDate} />
             <input name="status" type="hidden" value="todo" />
-            <input name="workContext" type="hidden" value={workContext} />
 
             <label className="sr-only" htmlFor="new-task-text">
                 Título
@@ -304,16 +298,6 @@ export function NewTaskForm({ categories, onSubmit, pending }: NewTaskFormProps)
                         name="estimatedMinutes"
                         step="1"
                         type="number"
-                    />
-                </div>
-                <div>
-                    <span className={extraLabel}>Contexto</span>
-                    <ChipSelect<WorkContext>
-                        label="Contexto"
-                        onChange={setWorkContext}
-                        options={contextOptions}
-                        triggerClassName="min-h-9 border border-sloth-border px-3 text-sm"
-                        value={workContext}
                     />
                 </div>
             </div>

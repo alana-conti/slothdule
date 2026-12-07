@@ -179,6 +179,13 @@ Visual sugerido:
 
 - Um formulário só (`src/features/tasks/new-task-form.tsx`), sem "captura rápida" e "formulário detalhado" separados. O título é o campo principal, grande e sem borda; a pergunta "O que precisa sair da cabeça?" é o placeholder.
 - O texto livre continua preenchendo prazo, prioridade e categoria (`quick-parse.ts`), mostrados como chips (`ChipSelect`, o mesmo da linha da tarefa). Uma linha curta diz o que foi entendido e como o título fica salvo. A escolha manual num chip vence o texto digitado depois.
-- Horário, início, estimativa e contexto ficam atrás de um chip tracejado. Status não aparece na criação: toda tarefa nasce "A fazer".
+- Horário, início e estimativa ficam atrás de um chip tracejado. Status não aparece na criação: toda tarefa nasce "A fazer".
 - Observações e passos (subtarefas) são opcionais e ocupam uma linha cada até serem usados. Nos passos, Enter cria a próxima linha, Backspace numa linha vazia a apaga e colar uma lista vira um passo por linha. Tudo vai num único pedido à API.
 - A modal espera a API antes de fechar (exceção combinada à interface instantânea): o toast "Tarefa criada" só aparece quando a tarefa existe.
+
+## 14. Card aberto da tarefa
+
+- Clicar no card (no plano do dia ou fora dele) abre o detalhe ali mesmo (`src/features/tasks/task-details.tsx`), sem trocar de página. Observações e passos aparecem primeiro; os outros campos (início, lembrete, anexos, prioridade calculada) ficam em "Detalhes", que começa recolhido. Aberto, em telas largas vira uma segunda coluna à direita; no celular, fica embaixo.
+- Fechado, o card já mostra "1/3 passos" e "Nota" quando há passos ou observação. A contagem vem junto com a tarefa na lista (`subtask_total` e `subtask_done`), sem buscar os passos.
+- Passos se marcam, renomeiam (clique no texto), apagam (×) e criam ("+ Adicionar um passo", Enter cria o próximo) dentro do card. Observações e início se editam no lugar. Tudo muda na hora; se a API recusar, volta como estava e aparece um aviso.
+- Não existe mais o botão "Editar" com o formulário inteiro: título, prioridade, categoria, prazo e estimativa já se editam na própria linha. Lembretes e anexos aparecem resumidos; para gerenciá-los, o link "Lembretes e anexos" abre a página da tarefa.

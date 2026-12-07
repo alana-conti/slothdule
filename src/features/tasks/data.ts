@@ -14,7 +14,6 @@ import type {
   TaskInput,
   TaskPriority,
   TaskStatus,
-  WorkContext,
   Reminder,
   ReminderChannel,
   ReminderHorizon,
@@ -30,7 +29,6 @@ type TaskRow = {
   project_id: string | null;
   title: string;
   description: string | null;
-  work_context: WorkContext;
   status: TaskStatus;
   priority: TaskPriority;
   start_date: string | null;
@@ -42,6 +40,8 @@ type TaskRow = {
   pause_reason: string | null;
   plan_date: string | null;
   plan_position: number | null;
+  subtask_total?: number;
+  subtask_done?: number;
   created_at: string;
   updated_at: string;
 };
@@ -81,7 +81,6 @@ function mapTask(row: TaskRow): Task {
     categoryId: row.category_id,
     title: row.title,
     description: row.description,
-    workContext: row.work_context,
     status: row.status,
     priority: row.priority,
     startDate: row.start_date,
@@ -93,6 +92,8 @@ function mapTask(row: TaskRow): Task {
     pauseReason: row.pause_reason,
     planDate: row.plan_date,
     planPosition: row.plan_position,
+    subtaskTotal: row.subtask_total ?? 0,
+    subtaskDone: row.subtask_done ?? 0,
     clientId: row.client_id,
     projectId: row.project_id,
     createdAt: row.created_at,
@@ -118,7 +119,6 @@ function toTaskPayload(input: TaskInput) {
     category_id: input.categoryId,
     title: input.title,
     description: input.description,
-    work_context: input.workContext,
     status: input.status,
     priority: input.priority,
     start_date: input.startDate,
@@ -269,14 +269,21 @@ export async function listSubtasks(taskId: string): Promise<Subtask[]> {
   }
 }
 
-export async function createSubtask(taskId: string, title: string) {
+export async function createSubtask(
+  taskId: string,
+  title: string,
+): Promise<Subtask> {
   await requireUserId();
 
   try {
-    await apiJson(`/tasks/${encodeURIComponent(taskId)}/subtasks`, {
-      body: JSON.stringify({ title }),
-      method: "POST",
-    });
+    const row = await apiJson<SubtaskRow>(
+      `/tasks/${encodeURIComponent(taskId)}/subtasks`,
+      {
+        body: JSON.stringify({ title }),
+        method: "POST",
+      },
+    );
+    return mapSubtask(row);
   } catch (error) {
     if (error instanceof Error && error.message.includes("404")) {
       throw new Error("Tarefa inválida.");

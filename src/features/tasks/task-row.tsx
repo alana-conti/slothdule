@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import {
+    useCallback,
     useId,
     useMemo,
     useOptimistic,
@@ -9,7 +10,7 @@ import {
     useState,
     useTransition,
 } from "react";
-import type { FormEvent, KeyboardEvent, MouseEvent } from "react";
+import type { KeyboardEvent, MouseEvent } from "react";
 
 import { useToast } from "@/components/sloth/toast";
 import { ChipSelect } from "@/components/ui/chip-select";
@@ -19,7 +20,6 @@ import {
     archiveTaskAction,
     changeTaskStatusAction,
     removeTaskAction,
-    updateTaskAction,
     updateTaskFieldsAction,
 } from "@/features/tasks/actions";
 import type { TaskFieldsPatch } from "@/features/tasks/actions";
@@ -30,7 +30,7 @@ import {
     priorityOptions,
 } from "@/features/tasks/task-field-editor";
 import type { TaskEditableField } from "@/features/tasks/task-field-editor";
-import { TaskForm } from "@/features/tasks/task-form";
+import { TaskDetails } from "@/features/tasks/task-details";
 import {
     formatEstimatedMinutes,
     getTaskDailyEstimatedMinutes,
@@ -125,9 +125,16 @@ export function TaskRow({
     const { decide } = useDayPlanActions();
     const panelId = useId();
     const [expanded, setExpanded] = useState(false);
-    const [editing, setEditing] = useState(false);
     const [confirmingDelete, setConfirmingDelete] = useState(false);
-    const [editError, setEditError] = useState<string | null>(null);
+    // Contagem dos passos enquanto o card está aberto: muda antes da API responder.
+    const [liveCounts, setLiveCounts] = useState<{
+        done: number;
+        total: number;
+    } | null>(null);
+    const handleCountsChange = useCallback(
+        (counts: { done: number; total: number }) => setLiveCounts(counts),
+        [],
+    );
     const [pausing, setPausing] = useState(false);
     const [pending, startTransition] = useTransition();
     // A linha já reflete o novo status enquanto o servidor responde.
@@ -142,18 +149,22 @@ export function TaskRow({
     const savedFields = useMemo(
         () => ({
             categoryId: task.categoryId,
+            description: task.description,
             dueDate: task.dueDate,
             dueTime: task.dueTime,
             estimatedMinutes: task.estimatedMinutes,
             priority: task.priority,
+            startDate: task.startDate,
             title: task.title,
         }),
         [
             task.categoryId,
+            task.description,
             task.dueDate,
             task.dueTime,
             task.estimatedMinutes,
             task.priority,
+            task.startDate,
             task.title,
         ],
     );
@@ -163,6 +174,10 @@ export function TaskRow({
     );
 
     const isFinished = status === "done" || status === "archived";
+    const steps =
+        expanded && liveCounts
+            ? liveCounts
+            : { done: task.subtaskDone, total: task.subtaskTotal };
     const schedule = formatSchedule({ ...task, ...fields });
     const categoryOptions = categories.map((item) => ({
         label: item.name,
@@ -401,8 +416,7 @@ export function TaskRow({
                     ? {
                           action: {
                               label: "Desfazer",
-                              onClick: () =>
-                                  undoTo(previous, previousReason),
+                              onClick: () => undoTo(previous, previousReason),
                           },
                           description: `“${task.title}” foi para o Histórico, no fim da página.`,
                           title: "Tarefa arquivada",
@@ -444,35 +458,6 @@ export function TaskRow({
         });
     }
 
-    function handleEditSubmit(event: FormEvent<HTMLFormElement>) {
-        event.preventDefault();
-
-        if (pending) {
-            return;
-        }
-
-        const formData = new FormData(event.currentTarget);
-        setEditError(null);
-
-        startTransition(async () => {
-            const result = await updateTaskAction(formData);
-
-            if (!result.ok) {
-                setEditError(result.error);
-                return;
-            }
-
-            setEditing(false);
-            toast({
-                description:
-                    result.leavesAwarded > 0
-                        ? `Uma coisa de cada vez: +${result.leavesAwarded} Folhinhas para você.`
-                        : `“${result.title}” foi atualizada com calma.`,
-                title: "Tarefa atualizada",
-            });
-        });
-    }
-
     return (
         <article
             aria-busy={pending}
@@ -481,16 +466,16 @@ export function TaskRow({
                     ? // A antecipação é especial: dourado de verdade, sólido e em destaque.
                       "border-2 border-sloth-gold bg-[linear-gradient(110deg,color-mix(in_srgb,var(--color-sloth-gold)_20%,var(--color-sloth-card)),color-mix(in_srgb,var(--color-sloth-gold)_50%,var(--color-sloth-card)))] shadow-soft [&_.text-sloth-muted]:text-sloth-ink/85"
                     : plan?.mode === "suggested"
-                    ? // Sugestão ainda não está no plano: pontilhada e translúcida.
-                      `border-2 border-dashed bg-sloth-card/45 ${
-                          isOverdue
-                              ? "border-sloth-amber/70"
-                              : "border-sloth-forest/35"
-                      }`
-                    : isOverdue
-                      ? // Base sólida: o tom não muda sobre o fundo verde do plano.
-                        "border-sloth-amber/40 bg-[color-mix(in_srgb,var(--color-sloth-amber)_5%,var(--color-sloth-card))]"
-                      : "border-sloth-border bg-sloth-card"
+                      ? // Sugestão ainda não está no plano: pontilhada e translúcida.
+                        `border-2 border-dashed bg-sloth-card/45 ${
+                            isOverdue
+                                ? "border-sloth-amber/70"
+                                : "border-sloth-forest/35"
+                        }`
+                      : isOverdue
+                        ? // Base sólida: o tom não muda sobre o fundo verde do plano.
+                          "border-sloth-amber/40 bg-[color-mix(in_srgb,var(--color-sloth-amber)_5%,var(--color-sloth-card))]"
+                        : "border-sloth-border bg-sloth-card"
             } ${isFinished ? "opacity-80" : ""}`}
         >
             <div
@@ -595,6 +580,26 @@ export function TaskRow({
                         >
                             {schedule ?? "Sem estimativa"}
                         </button>
+                        {steps.total > 0 ? (
+                            <span
+                                className={`rounded-full px-2 py-0.5 font-medium ${
+                                    steps.done === steps.total
+                                        ? "bg-sloth-leaf/15 text-sloth-forest"
+                                        : "bg-sloth-beige text-sloth-ink/80"
+                                }`}
+                                title={`${steps.done} de ${steps.total} passos feitos`}
+                            >
+                                {steps.done}/{steps.total} passos
+                            </span>
+                        ) : null}
+                        {fields.description ? (
+                            <span
+                                className="rounded-full bg-sloth-beige px-2 py-0.5 font-medium text-sloth-ink/80"
+                                title="Tem observações"
+                            >
+                                Nota
+                            </span>
+                        ) : null}
                         {isOverdue ? (
                             <span className="rounded-full bg-sloth-amber/20 px-2 py-0.5 font-medium text-sloth-ink">
                                 Ficou de antes
@@ -675,7 +680,9 @@ export function TaskRow({
                 ) : null}
 
                 {focusable && status === "in_progress" ? (
-                    <FocusTaskButton task={{ id: task.id, title: fields.title }} />
+                    <FocusTaskButton
+                        task={{ id: task.id, title: fields.title }}
+                    />
                 ) : null}
 
                 {status === "in_progress" ? (
@@ -736,7 +743,9 @@ export function TaskRow({
                 <button
                     aria-controls={panelId}
                     aria-expanded={expanded}
-                    aria-label={expanded ? "Ocultar detalhes" : "Mostrar detalhes"}
+                    aria-label={
+                        expanded ? "Ocultar detalhes" : "Mostrar detalhes"
+                    }
                     className="inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-sloth-muted transition hover:bg-sloth-beige"
                     onClick={() => setExpanded((current) => !current)}
                     type="button"
@@ -755,72 +764,62 @@ export function TaskRow({
                     className="border-t border-sloth-border/70 px-4 py-4 sm:px-5"
                     id={panelId}
                 >
-                    {task.description ? (
-                        <p className="leading-7 text-sloth-muted">
-                            {task.description}
-                        </p>
-                    ) : null}
-
                     {isOverdue ? (
-                        <p className="mt-3 text-sm font-medium text-sloth-forest">
-                            Essa ficou de dias anteriores, então subiu na fila de
-                            hoje. Quer reagendar para outro dia?
+                        <p className="mb-4 text-sm font-medium text-sloth-forest">
+                            Essa ficou de dias anteriores, então subiu na fila
+                            de hoje. Quer reagendar para outro dia?
                         </p>
                     ) : null}
 
-                    {!isFinished ? (
-                        <details className="group/priority mt-4 max-w-md rounded-2xl border border-dashed border-sloth-border/50 bg-sloth-cream/35 p-3.5 text-xs">
-                            <summary className="flex cursor-pointer list-none items-center justify-between font-medium text-sloth-muted transition select-none hover:text-sloth-forest">
-                                <span>
-                                    Prioridade calculada:{" "}
-                                    <strong className="font-semibold text-sloth-ink">
-                                        {priority.score} pts
-                                    </strong>
-                                </span>
-                                <span
-                                    aria-hidden="true"
-                                    className="text-[10px] text-sloth-muted/70 transition-transform group-open/priority:rotate-180"
-                                >
-                                    ▼
-                                </span>
-                            </summary>
-                            <ul className="mt-2.5 space-y-1.5 leading-relaxed text-sloth-muted">
-                                {priority.reasons.map((reason, index) => (
-                                    <li
-                                        className="flex items-center justify-between gap-4 border-b border-sloth-border/20 pb-1 last:border-0 last:pb-0"
-                                        key={index}
+                    <TaskDetails
+                        disabled={pending}
+                        fields={fields}
+                        onCountsChange={handleCountsChange}
+                        onSave={saveFields}
+                        task={task}
+                    >
+                        {!isFinished ? (
+                            <details className="group/priority mt-3 rounded-2xl border border-dashed border-sloth-border/50 bg-sloth-cream/35 p-3.5 text-xs">
+                                <summary className="flex cursor-pointer list-none items-center justify-between font-medium text-sloth-muted transition select-none hover:text-sloth-forest">
+                                    <span>
+                                        Prioridade calculada:{" "}
+                                        <strong className="font-semibold text-sloth-ink">
+                                            {priority.score} pts
+                                        </strong>
+                                    </span>
+                                    <span
+                                        aria-hidden="true"
+                                        className="text-[10px] text-sloth-muted/70 transition-transform group-open/priority:rotate-180"
                                     >
-                                        <span>{reason.description}</span>
-                                        <span
-                                            className={`shrink-0 font-semibold ${
-                                                reason.points >= 0
-                                                    ? "text-sloth-leaf"
-                                                    : "text-sloth-terracotta"
-                                            }`}
+                                        ▼
+                                    </span>
+                                </summary>
+                                <ul className="mt-2.5 space-y-1.5 leading-relaxed text-sloth-muted">
+                                    {priority.reasons.map((reason, index) => (
+                                        <li
+                                            className="flex items-center justify-between gap-4 border-b border-sloth-border/20 pb-1 last:border-0 last:pb-0"
+                                            key={index}
                                         >
-                                            {reason.points >= 0
-                                                ? `+${reason.points}`
-                                                : reason.points}
-                                        </span>
-                                    </li>
-                                ))}
-                            </ul>
-                        </details>
-                    ) : null}
+                                            <span>{reason.description}</span>
+                                            <span
+                                                className={`shrink-0 font-semibold ${
+                                                    reason.points >= 0
+                                                        ? "text-sloth-leaf"
+                                                        : "text-sloth-terracotta"
+                                                }`}
+                                            >
+                                                {reason.points >= 0
+                                                    ? `+${reason.points}`
+                                                    : reason.points}
+                                            </span>
+                                        </li>
+                                    ))}
+                                </ul>
+                            </details>
+                        ) : null}
+                    </TaskDetails>
 
-                    <div className="mt-4 flex flex-wrap items-center gap-2">
-                        <button
-                            aria-expanded={editing}
-                            className={`${actionButtonClasses} text-sloth-forest`}
-                            onClick={() => {
-                                setEditing((current) => !current);
-                                setEditError(null);
-                            }}
-                            type="button"
-                        >
-                            Editar
-                        </button>
-
+                    <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-sloth-border/50 pt-4">
                         {plan?.mode === "in" ? (
                             <button
                                 className={`${actionButtonClasses} text-sloth-muted`}
@@ -855,10 +854,11 @@ export function TaskRow({
                         </button>
 
                         <Link
-                            className="ml-auto inline-flex min-h-10 items-center rounded-xl bg-sloth-moss px-4 text-sm font-semibold text-white transition hover:bg-sloth-forest"
+                            className="ml-auto inline-flex min-h-10 items-center gap-1 rounded-xl px-3 text-sm font-medium text-sloth-forest transition hover:bg-sloth-beige"
                             href={`/tasks/${task.id}`}
                         >
-                            Ver detalhes e subtarefas
+                            Lembretes e anexos
+                            <span aria-hidden="true">→</span>
                         </Link>
                     </div>
 
@@ -879,25 +879,6 @@ export function TaskRow({
                             >
                                 Confirmar exclusão
                             </button>
-                        </div>
-                    ) : null}
-
-                    {editing ? (
-                        <div className="mt-4 rounded-2xl border border-sloth-border bg-sloth-card p-4 sm:p-5">
-                            {editError ? (
-                                <p
-                                    className="mb-4 rounded-2xl border border-sloth-terracotta/30 bg-sloth-terracotta/10 px-4 py-3 text-sm text-sloth-ink"
-                                    role="alert"
-                                >
-                                    {editError}
-                                </p>
-                            ) : null}
-                            <TaskForm
-                                categories={categories}
-                                onSubmit={handleEditSubmit}
-                                submitLabel="Salvar alterações"
-                                task={task}
-                            />
                         </div>
                     ) : null}
                 </div>

@@ -234,21 +234,6 @@ test.describe("ciclo de vida da tarefa", () => {
     await expect(doneToday).toContainText(title);
   });
 
-  test("editar tarefa dentro da linha e salvar", async ({ page }) => {
-    const title = uniqueTitle("Editar tarefa");
-    const newTitle = `${title} editada`;
-    await createTaskByForm(page, { title, dueDate: todayKey() });
-
-    const card = taskCard(page, title);
-    await card.getByRole("button", { name: "Mostrar detalhes" }).click();
-    await card.getByRole("button", { name: "Editar", exact: true }).click();
-    await card.getByLabel("Título").fill(newTitle);
-    await card.getByRole("button", { name: "Salvar alterações" }).click();
-
-    await expectToast(page, "Tarefa atualizada");
-    await expect(taskCard(page, newTitle)).toBeVisible();
-  });
-
   test("clicar no fundo do card abre e fecha os detalhes", async ({ page }) => {
     const title = uniqueTitle("Abrir pelo fundo");
     await createTaskByForm(page, { title, dueDate: todayKey() });
