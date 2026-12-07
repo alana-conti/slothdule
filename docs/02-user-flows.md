@@ -25,7 +25,7 @@ O usuário deve entender em menos de 30 segundos:
 
 ### Lista de tarefas (linha compacta)
 
-Cada tarefa é uma linha, não um card grande: círculo para concluir, título, prioridade, categoria, prazo e estimativa, botão ▶ para iniciar e seletor de status. Clicar no título (ou na seta) abre os detalhes na própria linha: descrição, prioridade calculada, Editar, Arquivar, Excluir e link para a tela da tarefa.
+Cada tarefa é uma linha, não um card grande: círculo para concluir, título, prioridade, categoria, prazo e estimativa, botão ▶ para iniciar e seletor de status. Clicar no título (ou na seta) abre os detalhes na própria linha: observações, passos, prioridade calculada, Arquivar, Excluir e link para a tela da tarefa (ver design system, seções 14 e 15).
 
 - **Em foco agora:** uma área fixa no alto do "Plano do dia", com **2 espaços** e um contador (`0/2`, `1/2`, `2/2`). Reúne o que está em andamento (de qualquer data, inclusive atrasadas); quem está em foco sai da lista abaixo. Espaços vazios aparecem como "Espaço livre", convidando a iniciar uma tarefa. O limite é um convite, não uma trava: dá para iniciar mais (`3/2` em diante), e a área muda de tom e sugere terminar ou pausar uma antes de abrir outra frente.
 - **Iniciar, pausar e retomar:** o botão ▶ inicia (A fazer → Em andamento). Em uma tarefa em andamento ele vira ❚❚; ao clicar, abre um pop-up com um campo opcional "Motivo da pausa" (por exemplo, "esperando o retorno da Ana"). **Enter** pausa, com ou sem recado; Esc ou Cancelar mantém a tarefa em andamento. A tarefa vai para Aguardando e o recado aparece na linha ("Em pausa: …"). Em uma tarefa aguardando o botão volta a ▶ e retoma (Em andamento), apagando o recado. Trocar para "Aguardando" pelo seletor não pede recado.

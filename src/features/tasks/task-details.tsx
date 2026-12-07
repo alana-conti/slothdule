@@ -33,14 +33,20 @@ type StepChange =
     | { type: "rename"; id: string; title: string }
     | { type: "remove"; id: string };
 
-function applyStepChange(steps: Subtask[], change: StepChange): Subtask[] {
+/** Um passo confirmado lembra o id temporário que o representou na tela. */
+type Step = Subtask & { tempId?: string };
+
+function applyStepChange(steps: Step[], change: StepChange): Step[] {
     switch (change.type) {
         case "add":
-            return [...steps, change.subtask];
+            // A confirmação pode chegar antes do fim da transição: sem duplicar.
+            return steps.some((step) => step.tempId === change.subtask.id)
+                ? steps
+                : [...steps, change.subtask];
         case "confirmAdd":
             return [
                 ...steps.filter((step) => step.id !== change.tempId),
-                change.subtask,
+                { ...change.subtask, tempId: change.tempId },
             ];
         case "toggle":
             return steps.map((step) =>
@@ -108,87 +114,114 @@ function describeAttachments(attachments: Attachment[]) {
 const sectionLabel =
     "text-xs font-semibold tracking-[0.14em] text-sloth-moss uppercase";
 
-type TaskDetailsProps = {
-    /** Fica no fim da coluna de detalhes (ex.: prioridade calculada). */
-    children?: ReactNode;
-    disabled: boolean;
-    fields: {
-        description: string | null;
-        startDate: string | null;
-    };
-    onCountsChange: (counts: { done: number; total: number }) => void;
-    onSave: (patch: TaskFieldsPatch) => void;
-    task: Task;
-};
-
-/**
- * O que aparece ao abrir o card: observações e passos à esquerda, o resto
- * das informações à direita. Tudo muda na hora; a API só confirma ou desfaz.
- */
-export function TaskDetails({
-    children,
+/** Observações da tarefa: clique para editar, salva ao sair do campo. */
+export function TaskNote({
     disabled,
-    fields,
-    onCountsChange,
     onSave,
-    task,
-}: TaskDetailsProps) {
-    const { toast } = useToast();
-    const [details, setDetails] = useState<Details | null>(null);
-    const [loadError, setLoadError] = useState<string | null>(null);
-    const [attempt, setAttempt] = useState(0);
-    const [steps, changeSteps] = useOptimistic(
-        details?.subtasks ?? [],
-        applyStepChange,
+    value,
+}: {
+    disabled: boolean;
+    onSave: (description: string | null) => void;
+    value: string | null;
+}) {
+    const [editing, setEditing] = useState(false);
+
+    function finish(next: string, save: boolean) {
+        setEditing(false);
+        const trimmed = next.trim();
+
+        if (save && trimmed !== (value ?? "")) {
+            onSave(trimmed || null);
+        }
+    }
+
+    return (
+        <section aria-label="Observações">
+            <p className={sectionLabel}>Observações</p>
+            {editing ? (
+                <textarea
+                    aria-label="Observações"
+                    autoFocus
+                    className="mt-2 min-h-20 w-full resize-none rounded-xl border border-sloth-moss bg-sloth-card px-3 py-2 text-sm leading-6 outline-none focus:ring-3 focus:ring-sloth-moss/15"
+                    defaultValue={value ?? ""}
+                    onBlur={(event) => finish(event.target.value, true)}
+                    onFocus={(event) => {
+                        const end = event.target.value.length;
+                        event.target.setSelectionRange(end, end);
+                        event.target.style.height = `${event.target.scrollHeight}px`;
+                    }}
+                    onInput={(event) => {
+                        const area = event.currentTarget;
+                        area.style.height = "auto";
+                        area.style.height = `${area.scrollHeight}px`;
+                    }}
+                    onKeyDown={(event) => {
+                        if (event.key === "Escape") {
+                            event.preventDefault();
+                            event.stopPropagation();
+                            finish("", false);
+                        } else if (
+                            event.key === "Enter" &&
+                            (event.metaKey || event.ctrlKey)
+                        ) {
+                            event.preventDefault();
+                            finish(event.currentTarget.value, true);
+                        }
+                    }}
+                    placeholder="Links, combinados, o que lembrar…"
+                />
+            ) : value ? (
+                <button
+                    aria-label="Editar observações"
+                    className="-mx-2 mt-1 block w-[calc(100%+1rem)] cursor-text rounded-xl px-2 py-1.5 text-left text-sm leading-6 whitespace-pre-line text-sloth-ink/85 transition hover:bg-sloth-beige/60 disabled:cursor-wait"
+                    disabled={disabled}
+                    onClick={() => setEditing(true)}
+                    title="Clique para editar"
+                    type="button"
+                >
+                    {value}
+                </button>
+            ) : (
+                <button
+                    className="mt-2 inline-flex min-h-9 cursor-pointer items-center rounded-xl border border-dashed border-sloth-border px-3 text-sm text-sloth-muted transition hover:border-sloth-moss hover:text-sloth-forest disabled:cursor-wait"
+                    disabled={disabled}
+                    onClick={() => setEditing(true)}
+                    type="button"
+                >
+                    + Adicionar observação
+                </button>
+            )}
+        </section>
     );
+}
+
+/** Passos da tarefa: marcar, renomear, remover e adicionar, tudo na hora. */
+export function TaskSteps({
+    initialSteps,
+    onCountsChange,
+    task,
+}: {
+    initialSteps: Subtask[];
+    onCountsChange?: (counts: { done: number; total: number }) => void;
+    task: Pick<Task, "id" | "userId">;
+}) {
+    const { toast } = useToast();
+    const [saved, setSaved] = useState<Step[]>(initialSteps);
+    const [steps, changeSteps] = useOptimistic(saved, applyStepChange);
     const [, startTransition] = useTransition();
-    const [editingNote, setEditingNote] = useState(false);
     const [renamingId, setRenamingId] = useState<string | null>(null);
     const [adding, setAdding] = useState(false);
-    // Começa recolhido: abrir o card mostra primeiro observações e passos.
-    const [moreOpen, setMoreOpen] = useState(false);
-    const moreId = useId();
-
-    useEffect(() => {
-        let active = true;
-
-        loadTaskDetailsAction(task.id)
-            .then((result) => {
-                if (!active) {
-                    return;
-                }
-
-                if (result.ok) {
-                    setDetails(result);
-                    setLoadError(null);
-                } else {
-                    setLoadError(result.error);
-                }
-            })
-            .catch(() => {
-                if (active) {
-                    setLoadError("Não foi possível carregar os detalhes.");
-                }
-            });
-
-        return () => {
-            active = false;
-        };
-    }, [task.id, attempt]);
 
     const doneCount = steps.filter((step) => step.isDone).length;
-    const loaded = details !== null;
 
     useEffect(() => {
-        if (loaded) {
-            onCountsChange({ done: doneCount, total: steps.length });
-        }
-    }, [loaded, doneCount, steps.length, onCountsChange]);
+        onCountsChange?.({ done: doneCount, total: steps.length });
+    }, [doneCount, steps.length, onCountsChange]);
 
     function runStep(
         optimistic: StepChange,
         call: () => Promise<ActionResult>,
-        confirmed: (result: ActionResult) => StepChange,
+        confirmed: () => StepChange,
         errorTitle: string,
     ) {
         startTransition(async () => {
@@ -214,17 +247,7 @@ export function TaskDetails({
                 return;
             }
 
-            setDetails((current) =>
-                current
-                    ? {
-                          ...current,
-                          subtasks: applyStepChange(
-                              current.subtasks,
-                              confirmed(result),
-                          ),
-                      }
-                    : current,
-            );
+            setSaved((current) => applyStepChange(current, confirmed()));
         });
     }
 
@@ -324,14 +347,178 @@ export function TaskDetails({
         }
     }
 
-    function finishNote(value: string, save: boolean) {
-        setEditingNote(false);
-        const next = value.trim();
+    return (
+        <section aria-label="Passos">
+            <div className="flex items-baseline justify-between gap-3">
+                <p className={sectionLabel}>Passos</p>
+                {steps.length > 0 ? (
+                    <p aria-live="polite" className="text-xs text-sloth-muted">
+                        {doneCount} de {steps.length} feitos
+                    </p>
+                ) : null}
+            </div>
 
-        if (save && next !== (fields.description ?? "")) {
-            onSave({ description: next || null });
-        }
-    }
+            {steps.length > 0 ? (
+                <div
+                    aria-hidden="true"
+                    className="mt-2 h-1 overflow-hidden rounded-full bg-sloth-beige"
+                >
+                    <div
+                        className="h-full rounded-full bg-sloth-leaf transition-[width]"
+                        style={{
+                            width: `${(doneCount / steps.length) * 100}%`,
+                        }}
+                    />
+                </div>
+            ) : null}
+
+            <ul className="mt-2 grid gap-0.5">
+                {steps.map((step) => (
+                    <li
+                        className="group/step flex min-h-9 items-center gap-2.5 rounded-lg px-1 hover:bg-sloth-beige/50"
+                        key={step.id}
+                    >
+                        <input
+                            aria-label={step.title}
+                            checked={step.isDone}
+                            className="size-4 shrink-0 cursor-pointer accent-sloth-leaf disabled:cursor-wait"
+                            disabled={step.id.startsWith(TEMP_PREFIX)}
+                            onChange={() => toggleStep(step)}
+                            type="checkbox"
+                        />
+                        {renamingId === step.id ? (
+                            <input
+                                aria-label={`Renomear passo: ${step.title}`}
+                                autoFocus
+                                className="min-w-0 flex-1 rounded-lg border border-sloth-moss bg-sloth-card px-2 py-0.5 text-sm outline-none focus:ring-3 focus:ring-sloth-moss/15"
+                                defaultValue={step.title}
+                                maxLength={500}
+                                onBlur={(event) =>
+                                    renameStep(step, event.target.value)
+                                }
+                                onKeyDown={(event) => {
+                                    if (event.key === "Enter") {
+                                        event.preventDefault();
+                                        event.currentTarget.blur();
+                                    } else if (event.key === "Escape") {
+                                        event.preventDefault();
+                                        event.stopPropagation();
+                                        setRenamingId(null);
+                                    }
+                                }}
+                            />
+                        ) : (
+                            <button
+                                className={`min-w-0 flex-1 cursor-text truncate py-1 text-left text-sm ${
+                                    step.isDone
+                                        ? "text-sloth-muted line-through decoration-1"
+                                        : "text-sloth-ink"
+                                }`}
+                                disabled={step.id.startsWith(TEMP_PREFIX)}
+                                onClick={() => setRenamingId(step.id)}
+                                title="Clique para renomear"
+                                type="button"
+                            >
+                                {step.title}
+                            </button>
+                        )}
+                        <button
+                            aria-label={`Remover passo: ${step.title}`}
+                            className="inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full text-sloth-muted transition hover:bg-sloth-terracotta/10 hover:text-sloth-terracotta focus-visible:opacity-100 sm:opacity-0 sm:group-hover/step:opacity-100"
+                            disabled={step.id.startsWith(TEMP_PREFIX)}
+                            onClick={() => removeStep(step)}
+                            type="button"
+                        >
+                            <span aria-hidden="true">×</span>
+                        </button>
+                    </li>
+                ))}
+            </ul>
+
+            {adding ? (
+                <input
+                    aria-label="Novo passo"
+                    autoFocus
+                    className="mt-1 min-h-9 w-full rounded-lg border border-sloth-moss bg-sloth-card px-3 text-sm outline-none focus:ring-3 focus:ring-sloth-moss/15"
+                    maxLength={500}
+                    onBlur={(event) => {
+                        addStep(event.target.value);
+                        setAdding(false);
+                    }}
+                    onKeyDown={handleAddKeyDown}
+                    placeholder="Próximo passo"
+                />
+            ) : (
+                <button
+                    className="mt-1 inline-flex min-h-9 cursor-pointer items-center rounded-lg px-1 text-sm font-medium text-sloth-forest transition hover:bg-sloth-beige/60"
+                    onClick={() => setAdding(true)}
+                    type="button"
+                >
+                    + Adicionar um passo
+                </button>
+            )}
+        </section>
+    );
+}
+
+type TaskDetailsProps = {
+    /** Fica no fim da coluna de detalhes (ex.: prioridade calculada). */
+    children?: ReactNode;
+    disabled: boolean;
+    fields: {
+        description: string | null;
+        startDate: string | null;
+    };
+    onCountsChange: (counts: { done: number; total: number }) => void;
+    onSave: (patch: TaskFieldsPatch) => void;
+    task: Task;
+};
+
+/**
+ * O que aparece ao abrir o card: observações e passos à esquerda, o resto
+ * das informações à direita. Tudo muda na hora; a API só confirma ou desfaz.
+ */
+export function TaskDetails({
+    children,
+    disabled,
+    fields,
+    onCountsChange,
+    onSave,
+    task,
+}: TaskDetailsProps) {
+    const [details, setDetails] = useState<Details | null>(null);
+    const [loadError, setLoadError] = useState<string | null>(null);
+    const [attempt, setAttempt] = useState(0);
+    // Começa recolhido: abrir o card mostra primeiro observações e passos.
+    const [moreOpen, setMoreOpen] = useState(false);
+    const moreId = useId();
+
+    useEffect(() => {
+        let active = true;
+
+        loadTaskDetailsAction(task.id)
+            .then((result) => {
+                if (!active) {
+                    return;
+                }
+
+                if (result.ok) {
+                    setDetails(result);
+                    setLoadError(null);
+                } else {
+                    setLoadError(result.error);
+                }
+            })
+            .catch(() => {
+                if (active) {
+                    setLoadError("Não foi possível carregar os detalhes.");
+                }
+            });
+
+        return () => {
+            active = false;
+        };
+    }, [task.id, attempt]);
 
     function saveStartDate(value: string) {
         const next = value || null;
@@ -349,214 +536,46 @@ export function TaskDetails({
                     : ""
             }`}
         >
-            <div className="min-w-0">
-                <section aria-label="Observações">
-                    <p className={sectionLabel}>Observações</p>
-                    {editingNote ? (
-                        <textarea
-                            aria-label="Observações"
-                            autoFocus
-                            className="mt-2 min-h-20 w-full resize-none rounded-xl border border-sloth-moss bg-sloth-card px-3 py-2 text-sm leading-6 outline-none focus:ring-3 focus:ring-sloth-moss/15"
-                            defaultValue={fields.description ?? ""}
-                            onBlur={(event) =>
-                                finishNote(event.target.value, true)
-                            }
-                            onFocus={(event) => {
-                                const end = event.target.value.length;
-                                event.target.setSelectionRange(end, end);
-                                event.target.style.height = `${event.target.scrollHeight}px`;
-                            }}
-                            onInput={(event) => {
-                                const area = event.currentTarget;
-                                area.style.height = "auto";
-                                area.style.height = `${area.scrollHeight}px`;
-                            }}
-                            onKeyDown={(event) => {
-                                if (event.key === "Escape") {
-                                    event.preventDefault();
-                                    event.stopPropagation();
-                                    finishNote("", false);
-                                } else if (
-                                    event.key === "Enter" &&
-                                    (event.metaKey || event.ctrlKey)
-                                ) {
-                                    event.preventDefault();
-                                    finishNote(event.currentTarget.value, true);
-                                }
-                            }}
-                            placeholder="Links, combinados, o que lembrar…"
-                        />
-                    ) : fields.description ? (
-                        <button
-                            aria-label="Editar observações"
-                            className="-mx-2 mt-1 block w-[calc(100%+1rem)] cursor-text rounded-xl px-2 py-1.5 text-left text-sm leading-6 whitespace-pre-line text-sloth-ink/85 transition hover:bg-sloth-beige/60 disabled:cursor-wait"
-                            disabled={disabled}
-                            onClick={() => setEditingNote(true)}
-                            title="Clique para editar"
-                            type="button"
-                        >
-                            {fields.description}
-                        </button>
-                    ) : (
-                        <button
-                            className="mt-2 inline-flex min-h-9 cursor-pointer items-center rounded-xl border border-dashed border-sloth-border px-3 text-sm text-sloth-muted transition hover:border-sloth-moss hover:text-sloth-forest disabled:cursor-wait"
-                            disabled={disabled}
-                            onClick={() => setEditingNote(true)}
-                            type="button"
-                        >
-                            + Adicionar observação
-                        </button>
-                    )}
-                </section>
+            <div className="grid min-w-0 content-start gap-5">
+                <TaskNote
+                    disabled={disabled}
+                    onSave={(description) => onSave({ description })}
+                    value={fields.description}
+                />
 
-                <section aria-label="Passos" className="mt-5">
-                    <div className="flex items-baseline justify-between gap-3">
+                {details ? (
+                    <TaskSteps
+                        initialSteps={details.subtasks}
+                        onCountsChange={onCountsChange}
+                        task={task}
+                    />
+                ) : (
+                    <section aria-label="Passos">
                         <p className={sectionLabel}>Passos</p>
-                        {loaded && steps.length > 0 ? (
+                        {loadError ? (
                             <p
-                                aria-live="polite"
-                                className="text-xs text-sloth-muted"
+                                className="mt-2 text-sm text-sloth-ink"
+                                role="alert"
                             >
-                                {doneCount} de {steps.length} feitos
-                            </p>
-                        ) : null}
-                    </div>
-
-                    {loaded && steps.length > 0 ? (
-                        <div
-                            aria-hidden="true"
-                            className="mt-2 h-1 overflow-hidden rounded-full bg-sloth-beige"
-                        >
-                            <div
-                                className="h-full rounded-full bg-sloth-leaf transition-[width]"
-                                style={{
-                                    width: `${(doneCount / steps.length) * 100}%`,
-                                }}
-                            />
-                        </div>
-                    ) : null}
-
-                    {loadError ? (
-                        <p className="mt-2 text-sm text-sloth-ink" role="alert">
-                            {loadError}{" "}
-                            <button
-                                className="cursor-pointer font-semibold text-sloth-forest underline underline-offset-2"
-                                onClick={() => {
-                                    setLoadError(null);
-                                    setAttempt((current) => current + 1);
-                                }}
-                                type="button"
-                            >
-                                Tentar de novo
-                            </button>
-                        </p>
-                    ) : !loaded ? (
-                        <p className="mt-2 text-sm text-sloth-muted">
-                            Carregando…
-                        </p>
-                    ) : (
-                        <>
-                            <ul className="mt-2 grid gap-0.5">
-                                {steps.map((step) => (
-                                    <li
-                                        className="group/step flex min-h-9 items-center gap-2.5 rounded-lg px-1 hover:bg-sloth-beige/50"
-                                        key={step.id}
-                                    >
-                                        <input
-                                            aria-label={step.title}
-                                            checked={step.isDone}
-                                            className="size-4 shrink-0 cursor-pointer accent-sloth-leaf disabled:cursor-wait"
-                                            disabled={step.id.startsWith(
-                                                TEMP_PREFIX,
-                                            )}
-                                            onChange={() => toggleStep(step)}
-                                            type="checkbox"
-                                        />
-                                        {renamingId === step.id ? (
-                                            <input
-                                                aria-label={`Renomear passo: ${step.title}`}
-                                                autoFocus
-                                                className="min-w-0 flex-1 rounded-lg border border-sloth-moss bg-sloth-card px-2 py-0.5 text-sm outline-none focus:ring-3 focus:ring-sloth-moss/15"
-                                                defaultValue={step.title}
-                                                maxLength={500}
-                                                onBlur={(event) =>
-                                                    renameStep(
-                                                        step,
-                                                        event.target.value,
-                                                    )
-                                                }
-                                                onKeyDown={(event) => {
-                                                    if (event.key === "Enter") {
-                                                        event.preventDefault();
-                                                        event.currentTarget.blur();
-                                                    } else if (
-                                                        event.key === "Escape"
-                                                    ) {
-                                                        event.preventDefault();
-                                                        event.stopPropagation();
-                                                        setRenamingId(null);
-                                                    }
-                                                }}
-                                            />
-                                        ) : (
-                                            <button
-                                                className={`min-w-0 flex-1 cursor-text truncate py-1 text-left text-sm ${
-                                                    step.isDone
-                                                        ? "text-sloth-muted line-through decoration-1"
-                                                        : "text-sloth-ink"
-                                                }`}
-                                                disabled={step.id.startsWith(
-                                                    TEMP_PREFIX,
-                                                )}
-                                                onClick={() =>
-                                                    setRenamingId(step.id)
-                                                }
-                                                title="Clique para renomear"
-                                                type="button"
-                                            >
-                                                {step.title}
-                                            </button>
-                                        )}
-                                        <button
-                                            aria-label={`Remover passo: ${step.title}`}
-                                            className="inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full text-sloth-muted transition hover:bg-sloth-terracotta/10 hover:text-sloth-terracotta focus-visible:opacity-100 sm:opacity-0 sm:group-hover/step:opacity-100"
-                                            disabled={step.id.startsWith(
-                                                TEMP_PREFIX,
-                                            )}
-                                            onClick={() => removeStep(step)}
-                                            type="button"
-                                        >
-                                            <span aria-hidden="true">×</span>
-                                        </button>
-                                    </li>
-                                ))}
-                            </ul>
-
-                            {adding ? (
-                                <input
-                                    aria-label="Novo passo"
-                                    autoFocus
-                                    className="mt-1 min-h-9 w-full rounded-lg border border-sloth-moss bg-sloth-card px-3 text-sm outline-none focus:ring-3 focus:ring-sloth-moss/15"
-                                    maxLength={500}
-                                    onBlur={(event) => {
-                                        addStep(event.target.value);
-                                        setAdding(false);
-                                    }}
-                                    onKeyDown={handleAddKeyDown}
-                                    placeholder="Próximo passo"
-                                />
-                            ) : (
+                                {loadError}{" "}
                                 <button
-                                    className="mt-1 inline-flex min-h-9 cursor-pointer items-center rounded-lg px-1 text-sm font-medium text-sloth-forest transition hover:bg-sloth-beige/60"
-                                    onClick={() => setAdding(true)}
+                                    className="cursor-pointer font-semibold text-sloth-forest underline underline-offset-2"
+                                    onClick={() => {
+                                        setLoadError(null);
+                                        setAttempt((current) => current + 1);
+                                    }}
                                     type="button"
                                 >
-                                    + Adicionar um passo
+                                    Tentar de novo
                                 </button>
-                            )}
-                        </>
-                    )}
-                </section>
+                            </p>
+                        ) : (
+                            <p className="mt-2 text-sm text-sloth-muted">
+                                Carregando…
+                            </p>
+                        )}
+                    </section>
+                )}
             </div>
 
             <section

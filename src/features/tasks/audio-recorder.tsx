@@ -6,9 +6,11 @@ import { uploadAttachmentFile } from "@/lib/api/client";
 
 type AudioRecorderProps = {
   taskId: string;
+  /** Fecha o gravador: depois de salvar ou ao cancelar. */
+  onDone: () => void;
 };
 
-export function AudioRecorder({ taskId }: AudioRecorderProps) {
+export function AudioRecorder({ taskId, onDone }: AudioRecorderProps) {
   const router = useRouter();
   const [isRecording, setIsRecording] = useState(false);
   const [audioBlob, setAudioBlob] = useState<Blob | null>(null);
@@ -159,6 +161,7 @@ export function AudioRecorder({ taskId }: AudioRecorderProps) {
       }
       setLabel("");
       router.refresh();
+      onDone();
     } catch (err) {
       console.error("Erro ao salvar áudio:", err);
       setUploadError(err instanceof Error ? err.message : "Erro ao fazer upload do áudio.");
@@ -174,8 +177,7 @@ export function AudioRecorder({ taskId }: AudioRecorderProps) {
   };
 
   return (
-    <div className="rounded-2xl border border-dashed border-sloth-border bg-sloth-cream/10 p-4 mt-6">
-      <h3 className="text-sm font-semibold text-sloth-ink mb-2">🎙️ Adicionar Gravação de Áudio</h3>
+    <div className="mt-2 rounded-xl bg-sloth-beige/35 p-3">
       
       {uploadError && (
         <p className="text-xs text-sloth-terracotta mb-3 font-semibold">
@@ -210,12 +212,22 @@ export function AudioRecorder({ taskId }: AudioRecorderProps) {
 
       {/* Pre-recording Phase */}
       {!isRecording && !audioBlob && (
-        <button
-          onClick={startRecording}
-          className="w-full min-h-10 border border-sloth-moss text-sloth-forest font-semibold rounded-xl text-xs hover:bg-sloth-moss/10 transition cursor-pointer flex items-center justify-center gap-2"
-        >
-          <span>🎙️</span> Iniciar Gravação
-        </button>
+        <div className="flex gap-1">
+          <button
+            onClick={startRecording}
+            className="flex min-h-9 flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg border border-sloth-moss text-sm font-semibold text-sloth-forest transition hover:bg-sloth-moss/10"
+            type="button"
+          >
+            <span aria-hidden="true">🎙️</span> Começar a gravar
+          </button>
+          <button
+            className="min-h-9 cursor-pointer rounded-lg px-3 text-sm font-medium text-sloth-muted transition hover:bg-sloth-beige/60"
+            onClick={onDone}
+            type="button"
+          >
+            Cancelar
+          </button>
+        </div>
       )}
 
       {/* Post-recording Save Phase */}

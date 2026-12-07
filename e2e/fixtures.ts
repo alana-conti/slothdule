@@ -113,3 +113,31 @@ export async function readLeafBalance(page: Page) {
 
   return balance;
 }
+
+/** Cria pela modal uma tarefa de hoje com observação e passos. */
+export async function createWithSteps(
+  page: Page,
+  title: string,
+  note: string,
+  steps: string[],
+) {
+  await page.goto("/today");
+  await page.waitForLoadState("networkidle");
+  await page.getByRole("button", { name: "Nova tarefa" }).click();
+  const dialog = newTaskDialog(page);
+  await fillNewTask(dialog, { title });
+  await dialog.getByLabel("Observações").fill(note);
+
+  await dialog.getByRole("button", { name: "Adicionar um passo" }).click();
+  for (const [index, step] of steps.entries()) {
+    const input = dialog.getByLabel(`Passo ${index + 1}`, { exact: true });
+    await input.fill(step);
+    if (index < steps.length - 1) {
+      await input.press("Enter");
+    }
+  }
+
+  await dialog.getByRole("button", { name: "Criar tarefa" }).click();
+  await expectToast(page, "Tarefa criada");
+  await expect(taskCard(page, title)).toBeVisible();
+}

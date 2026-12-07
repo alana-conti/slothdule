@@ -1,7 +1,6 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 
 import {
   createReminder,
@@ -15,26 +14,15 @@ import {
   type ReminderHorizon,
 } from "@/types/tasks";
 
-function getText(formData: FormData, field: string) {
-  const value = formData.get(field);
-  return typeof value === "string" ? value.trim() : "";
-}
+type Result = { ok: true } | { ok: false; error: string };
 
-function getTaskId(formData: FormData) {
-  const taskId = getText(formData, "taskId");
-  if (!taskId) {
-    throw new Error("Tarefa inválida.");
-  }
-  return taskId;
-}
-
-function getReminderId(formData: FormData) {
-  const reminderId = getText(formData, "reminderId");
-  if (!reminderId) {
-    throw new Error("Lembrete inválido.");
-  }
-  return reminderId;
-}
+export type ReminderDraft = {
+  title: string;
+  /** Valor de `datetime-local`, no horário de São Paulo. */
+  remindAt: string;
+  channel: ReminderChannel;
+  horizon: ReminderHorizon;
+};
 
 function parseDateTimeToISO(dateTimeLocalStr: string, timeZoneOffset = "-03:00") {
   if (!dateTimeLocalStr) {
@@ -54,122 +42,57 @@ function parseDateTimeToISO(dateTimeLocalStr: string, timeZoneOffset = "-03:00")
   return dateObj.toISOString();
 }
 
-function redirectToTask(
+function failure(error: unknown, fallback: string) {
+  return {
+    ok: false as const,
+    error: error instanceof Error ? error.message : fallback,
+  };
+}
+
+/** Cria (sem `reminderId`) ou atualiza um lembrete da tarefa. */
+export async function saveReminderAction(
   taskId: string,
-  kind: "error" | "message",
-  message: string,
-): never {
-  redirect(
-    `/tasks/${encodeURIComponent(taskId)}?${kind}=${encodeURIComponent(message)}`,
-  );
-}
-
-function refreshTask(taskId: string) {
-  revalidatePath(`/tasks/${taskId}`);
-  revalidatePath("/today");
-}
-
-export async function createReminderAction(formData: FormData) {
-  let taskId = "";
-
+  draft: ReminderDraft,
+  reminderId?: string,
+): Promise<Result> {
   try {
-    taskId = getTaskId(formData);
-    
-    const title = getText(formData, "title") || "Lembrete de tarefa";
-    const remindAtRaw = getText(formData, "remindAt");
-    const remindAt = parseDateTimeToISO(remindAtRaw);
-    
-    const channel = getText(formData, "channel");
-    const horizon = getText(formData, "horizon");
-
-    if (!reminderChannels.includes(channel as ReminderChannel)) {
+    if (!reminderChannels.includes(draft.channel)) {
       throw new Error("Canal de lembrete inválido.");
     }
-    if (!reminderHorizons.includes(horizon as ReminderHorizon)) {
-      throw new Error("Horizonte de lembrete inválido.");
+    if (!reminderHorizons.includes(draft.horizon)) {
+      throw new Error("Antecedência do lembrete inválida.");
     }
 
-    await createReminder({
+    const input = {
       taskId,
-      title,
-      remindAt,
-      channel: channel as ReminderChannel,
-      horizon: horizon as ReminderHorizon,
-    });
-  } catch (error) {
-    redirectToTask(
-      taskId,
-      "error",
-      error instanceof Error
-        ? error.message
-        : "Não foi possível criar o lembrete.",
-    );
-  }
+      title: draft.title.trim().slice(0, 200) || "Lembrete de tarefa",
+      remindAt: parseDateTimeToISO(draft.remindAt.trim()),
+      channel: draft.channel,
+      horizon: draft.horizon,
+    };
 
-  refreshTask(taskId);
-  redirectToTask(taskId, "message", "Lembrete agendado com sucesso.");
+    if (reminderId) {
+      await updateReminder({ id: reminderId, ...input });
+    } else {
+      await createReminder(input);
+    }
+
+    revalidatePath("/", "layout");
+    return { ok: true };
+  } catch (error) {
+    return failure(error, "Não foi possível salvar o lembrete.");
+  }
 }
 
-export async function updateReminderAction(formData: FormData) {
-  let taskId = "";
-
+export async function removeReminderAction(
+  taskId: string,
+  reminderId: string,
+): Promise<Result> {
   try {
-    taskId = getTaskId(formData);
-    const reminderId = getReminderId(formData);
-    
-    const title = getText(formData, "title") || "Lembrete de tarefa";
-    const remindAtRaw = getText(formData, "remindAt");
-    const remindAt = parseDateTimeToISO(remindAtRaw);
-    
-    const channel = getText(formData, "channel");
-    const horizon = getText(formData, "horizon");
-
-    if (!reminderChannels.includes(channel as ReminderChannel)) {
-      throw new Error("Canal de lembrete inválido.");
-    }
-    if (!reminderHorizons.includes(horizon as ReminderHorizon)) {
-      throw new Error("Horizonte de lembrete inválido.");
-    }
-
-    await updateReminder({
-      id: reminderId,
-      taskId,
-      title,
-      remindAt,
-      channel: channel as ReminderChannel,
-      horizon: horizon as ReminderHorizon,
-    });
-  } catch (error) {
-    redirectToTask(
-      taskId,
-      "error",
-      error instanceof Error
-        ? error.message
-        : "Não foi possível atualizar o lembrete.",
-    );
-  }
-
-  refreshTask(taskId);
-  redirectToTask(taskId, "message", "Lembrete atualizado com sucesso.");
-}
-
-export async function deleteReminderAction(formData: FormData) {
-  let taskId = "";
-
-  try {
-    taskId = getTaskId(formData);
-    const reminderId = getReminderId(formData);
     await deleteReminder(reminderId, taskId);
+    revalidatePath("/", "layout");
+    return { ok: true };
   } catch (error) {
-    redirectToTask(
-      taskId,
-      "error",
-      error instanceof Error
-        ? error.message
-        : "Não foi possível remover o lembrete.",
-    );
+    return failure(error, "Não foi possível remover o lembrete.");
   }
-
-  refreshTask(taskId);
-  redirectToTask(taskId, "message", "Lembrete removido.");
 }

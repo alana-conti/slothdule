@@ -1,7 +1,6 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 
 import {
   createAttachment,
@@ -9,38 +8,15 @@ import {
   updateAttachment,
 } from "@/features/tasks/data";
 
-function getText(formData: FormData, field: string) {
-  const value = formData.get(field);
-  return typeof value === "string" ? value.trim() : "";
-}
+type Result = { ok: true } | { ok: false; error: string };
 
-function getOptionalText(formData: FormData, field: string) {
-  return getText(formData, field) || null;
-}
-
-function getTaskId(formData: FormData) {
-  const taskId = getText(formData, "taskId");
-  if (!taskId) {
-    throw new Error("Tarefa inválida.");
-  }
-  return taskId;
-}
-
-function getAttachmentId(formData: FormData) {
-  const attachmentId = getText(formData, "attachmentId");
-  if (!attachmentId) {
-    throw new Error("Anexo inválido.");
-  }
-  return attachmentId;
-}
-
-function getValidatedUrl(formData: FormData) {
-  let url = getText(formData, "url");
+function validateUrl(raw: string) {
+  let url = raw.trim();
   if (!url) {
     throw new Error("Digite o link do anexo.");
   }
 
-  // Prepend https:// if no protocol is defined
+  // Sem protocolo, assume https.
   if (!/^https?:\/\//i.test(url)) {
     url = "https://" + url;
   }
@@ -54,167 +30,46 @@ function getValidatedUrl(formData: FormData) {
   return url;
 }
 
-function redirectToTask(
+function failure(error: unknown, fallback: string) {
+  return {
+    ok: false as const,
+    error: error instanceof Error ? error.message : fallback,
+  };
+}
+
+/** Adiciona (sem `attachmentId`) ou edita um link da tarefa. */
+export async function saveLinkAction(
   taskId: string,
-  kind: "error" | "message",
-  message: string,
-): never {
-  redirect(
-    `/tasks/${encodeURIComponent(taskId)}?${kind}=${encodeURIComponent(message)}`,
-  );
-}
-
-function refreshTask(taskId: string) {
-  revalidatePath(`/tasks/${taskId}`);
-  revalidatePath("/today");
-}
-
-export async function createAttachmentAction(formData: FormData) {
-  let taskId = "";
-
+  rawUrl: string,
+  rawLabel: string,
+  attachmentId?: string,
+): Promise<Result> {
   try {
-    taskId = getTaskId(formData);
-    const url = getValidatedUrl(formData);
-    const label = getOptionalText(formData, "label");
+    const url = validateUrl(rawUrl);
+    const label = rawLabel.trim() || null;
 
-    await createAttachment({
-      taskId,
-      type: "link",
-      label,
-      url,
-    });
+    if (attachmentId) {
+      await updateAttachment({ id: attachmentId, taskId, label, url });
+    } else {
+      await createAttachment({ taskId, type: "link", label, url });
+    }
+
+    revalidatePath("/", "layout");
+    return { ok: true };
   } catch (error) {
-    redirectToTask(
-      taskId,
-      "error",
-      error instanceof Error
-        ? error.message
-        : "Não foi possível adicionar o anexo.",
-    );
+    return failure(error, "Não foi possível salvar o link.");
   }
-
-  refreshTask(taskId);
-  redirectToTask(taskId, "message", "Link adicionado.");
 }
 
-export async function updateAttachmentAction(formData: FormData) {
-  let taskId = "";
-
+export async function removeAttachmentAction(
+  taskId: string,
+  attachmentId: string,
+): Promise<Result> {
   try {
-    taskId = getTaskId(formData);
-    const attachmentId = getAttachmentId(formData);
-    const url = getValidatedUrl(formData);
-    const label = getOptionalText(formData, "label");
-
-    await updateAttachment({
-      id: attachmentId,
-      taskId,
-      label,
-      url,
-    });
-  } catch (error) {
-    redirectToTask(
-      taskId,
-      "error",
-      error instanceof Error
-        ? error.message
-        : "Não foi possível editar o anexo.",
-    );
-  }
-
-  refreshTask(taskId);
-  redirectToTask(taskId, "message", "Link atualizado.");
-}
-
-export async function deleteAttachmentAction(formData: FormData) {
-  let taskId = "";
-
-  try {
-    taskId = getTaskId(formData);
-    const attachmentId = getAttachmentId(formData);
     await deleteAttachment(attachmentId, taskId);
+    revalidatePath("/", "layout");
+    return { ok: true };
   } catch (error) {
-    redirectToTask(
-      taskId,
-      "error",
-      error instanceof Error
-        ? error.message
-        : "Não foi possível remover o anexo.",
-    );
+    return failure(error, "Não foi possível remover o anexo.");
   }
-
-  refreshTask(taskId);
-  redirectToTask(taskId, "message", "Link removido.");
-}
-
-export async function createAudioAttachmentAction(formData: FormData) {
-  let taskId = "";
-
-  try {
-    taskId = getTaskId(formData);
-    const url = getText(formData, "url");
-    if (!url) {
-      throw new Error("Link do áudio ausente.");
-    }
-    const label = getOptionalText(formData, "label") || "Gravação de Áudio";
-    const mimeType = getOptionalText(formData, "mimeType");
-    const sizeBytes = formData.get("sizeBytes") ? Number(formData.get("sizeBytes")) : null;
-
-    await createAttachment({
-      taskId,
-      type: "audio",
-      label,
-      url,
-      mimeType,
-      sizeBytes,
-    });
-  } catch (error) {
-    return {
-      error:
-        error instanceof Error
-          ? error.message
-          : "Não foi possível adicionar a gravação de áudio.",
-    };
-  }
-
-  refreshTask(taskId);
-  return { error: null };
-}
-
-export async function createFileAttachmentAction(formData: FormData) {
-  let taskId = "";
-
-  try {
-    taskId = getTaskId(formData);
-    const url = getText(formData, "url");
-
-    if (!url) {
-      throw new Error("Link do documento ausente.");
-    }
-
-    const label = getOptionalText(formData, "label") || "Documento anexado";
-    const mimeType = getOptionalText(formData, "mimeType");
-    const sizeBytes = formData.get("sizeBytes")
-      ? Number(formData.get("sizeBytes"))
-      : null;
-
-    await createAttachment({
-      taskId,
-      type: "file",
-      label,
-      url,
-      mimeType,
-      sizeBytes,
-    });
-  } catch (error) {
-    return {
-      error:
-        error instanceof Error
-          ? error.message
-          : "Não foi possível adicionar o documento.",
-    };
-  }
-
-  refreshTask(taskId);
-  return { error: null };
 }

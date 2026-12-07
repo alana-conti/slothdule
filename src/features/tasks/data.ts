@@ -1,6 +1,6 @@
 import "server-only";
 
-import { apiJson, getCurrentUser } from "@/lib/api/server";
+import { apiJson, getCurrentUser, isNotFound } from "@/lib/api/server";
 import { resolveFileUrl } from "@/lib/api/config";
 import type {
   Category,
@@ -165,7 +165,7 @@ export async function getTask(taskId: string): Promise<Task | null> {
     );
     return mapTask(data);
   } catch (error) {
-    if (error instanceof Error && error.message.includes("404")) {
+    if (isNotFound(error)) {
       return null;
     }
 
@@ -285,7 +285,7 @@ export async function createSubtask(
     );
     return mapSubtask(row);
   } catch (error) {
-    if (error instanceof Error && error.message.includes("404")) {
+    if (isNotFound(error)) {
       throw new Error("Tarefa inválida.");
     }
 
@@ -606,7 +606,7 @@ export async function createReminder(input: {
       method: "POST",
     });
   } catch (error) {
-    if (error instanceof Error && error.message.includes("404")) {
+    if (isNotFound(error)) {
       throw new Error("Tarefa inválida.");
     }
 
@@ -708,7 +708,7 @@ export async function createAttachment(input: {
       method: "POST",
     });
   } catch (error) {
-    if (error instanceof Error && error.message.includes("404")) {
+    if (isNotFound(error)) {
       throw new Error("Tarefa inválida.");
     }
 

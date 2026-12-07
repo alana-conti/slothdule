@@ -1,41 +1,11 @@
 import { expect, test } from "@playwright/test";
-import type { Page } from "@playwright/test";
 
 import {
+  createWithSteps,
   expectToast,
-  fillNewTask,
-  newTaskDialog,
   taskCard,
   uniqueTitle,
 } from "./fixtures";
-
-/** Cria pela modal uma tarefa de hoje com observação e passos. */
-async function createWithSteps(
-  page: Page,
-  title: string,
-  note: string,
-  steps: string[],
-) {
-  await page.goto("/today");
-  await page.waitForLoadState("networkidle");
-  await page.getByRole("button", { name: "Nova tarefa" }).click();
-  const dialog = newTaskDialog(page);
-  await fillNewTask(dialog, { title });
-  await dialog.getByLabel("Observações").fill(note);
-
-  await dialog.getByRole("button", { name: "Adicionar um passo" }).click();
-  for (const [index, step] of steps.entries()) {
-    const input = dialog.getByLabel(`Passo ${index + 1}`, { exact: true });
-    await input.fill(step);
-    if (index < steps.length - 1) {
-      await input.press("Enter");
-    }
-  }
-
-  await dialog.getByRole("button", { name: "Criar tarefa" }).click();
-  await expectToast(page, "Tarefa criada");
-  await expect(taskCard(page, title)).toBeVisible();
-}
 
 test.describe("card aberto da tarefa", () => {
   test("mostra observações e passos, e tudo muda na hora", async ({ page }) => {

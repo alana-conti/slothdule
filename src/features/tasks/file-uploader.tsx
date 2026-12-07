@@ -7,6 +7,8 @@ import { uploadAttachmentFile } from "@/lib/api/client";
 
 type FileUploaderProps = {
   taskId: string;
+  /** Fecha o formulário: depois de anexar ou ao cancelar. */
+  onDone: () => void;
 };
 
 const allowedMimeTypes = new Set([
@@ -31,7 +33,7 @@ function formatFileSize(bytes: number) {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-export function FileUploader({ taskId }: FileUploaderProps) {
+export function FileUploader({ taskId, onDone }: FileUploaderProps) {
   const router = useRouter();
   const [file, setFile] = useState<File | null>(null);
   const [label, setLabel] = useState("");
@@ -88,6 +90,7 @@ export function FileUploader({ taskId }: FileUploaderProps) {
       setFile(null);
       setLabel("");
       router.refresh();
+      onDone();
     } catch (error) {
       setUploadError(
         error instanceof Error
@@ -100,10 +103,7 @@ export function FileUploader({ taskId }: FileUploaderProps) {
   };
 
   return (
-    <div className="mt-6 rounded-2xl border border-dashed border-sloth-border bg-sloth-cream/10 p-4">
-      <h3 className="mb-2 text-sm font-semibold text-sloth-ink">
-        📄 Adicionar Documento
-      </h3>
+    <div className="mt-2 rounded-xl bg-sloth-beige/35 p-3">
 
       {uploadError ? (
         <p className="mb-3 text-xs font-semibold text-sloth-terracotta">
@@ -117,7 +117,7 @@ export function FileUploader({ taskId }: FileUploaderProps) {
             className="mb-1.5 block text-xs font-semibold text-sloth-muted"
             htmlFor="document-file-input"
           >
-            Documento ou PDF
+            Documento
           </label>
           <input
             accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation,text/plain,text/csv"
@@ -143,7 +143,7 @@ export function FileUploader({ taskId }: FileUploaderProps) {
             className="mb-1.5 block text-xs font-semibold text-sloth-muted"
             htmlFor="document-label-input"
           >
-            Rótulo do documento
+            Nome
           </label>
           <input
             className="min-h-10 w-full rounded-lg border border-sloth-border bg-sloth-card px-3 text-xs font-medium outline-none focus:border-sloth-moss"
@@ -156,14 +156,22 @@ export function FileUploader({ taskId }: FileUploaderProps) {
           />
         </div>
 
-        <div className="flex justify-end">
+        <div className="flex justify-end gap-1">
           <button
-            className="rounded-xl bg-sloth-moss px-5 py-2 text-xs font-semibold text-white transition hover:bg-sloth-forest disabled:cursor-not-allowed disabled:opacity-55"
+            className="min-h-9 cursor-pointer rounded-lg px-3 text-sm font-medium text-sloth-muted transition hover:bg-sloth-beige/60"
+            disabled={isUploading}
+            onClick={onDone}
+            type="button"
+          >
+            Cancelar
+          </button>
+          <button
+            className="min-h-9 cursor-pointer rounded-lg bg-sloth-moss px-4 text-sm font-semibold text-white transition hover:bg-sloth-forest disabled:cursor-not-allowed disabled:opacity-55"
             disabled={!file || isUploading}
             onClick={uploadFile}
             type="button"
           >
-            {isUploading ? "Enviando..." : "Anexar documento"}
+            {isUploading ? "Enviando…" : "Anexar"}
           </button>
         </div>
       </div>

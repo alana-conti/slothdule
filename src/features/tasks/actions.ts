@@ -93,16 +93,6 @@ function parseTaskInput(formData: FormData): TaskInput {
   };
 }
 
-function getTaskId(formData: FormData) {
-  const taskId = getText(formData, "taskId");
-
-  if (!taskId) {
-    throw new Error("Tarefa inválida.");
-  }
-
-  return taskId;
-}
-
 function redirectWithMessage(
   kind: "error" | "message",
   message: string,
@@ -346,42 +336,6 @@ export async function changeTaskStatusAction(
   }
 }
 
-export async function updateTaskStatusAction(formData: FormData) {
-  let taskId = "";
-  let returnPath = "/today";
-  let result;
-
-  try {
-    taskId = getTaskId(formData);
-    returnPath =
-      getText(formData, "returnTo") === "detail"
-        ? `/tasks/${taskId}`
-        : "/today";
-
-    result = await applyTaskStatus(taskId, getText(formData, "status"));
-  } catch (error) {
-    redirectWithMessage(
-      "error",
-      errorMessage(error, "Não foi possível atualizar o status."),
-      returnPath,
-    );
-  }
-
-  revalidatePath("/today");
-  revalidatePath(`/tasks/${taskId}`);
-  revalidatePath("/rewards");
-
-  if (result && result.leavesAwarded > 0) {
-    redirectWithMessage(
-      "message",
-      `Tarefa concluída. +${result.leavesAwarded} Folhinhas para você.`,
-      returnPath,
-    );
-  }
-
-  redirectWithMessage("message", "Status atualizado.", returnPath);
-}
-
 export async function archiveTaskAction(
   taskId: string,
 ): Promise<SimpleActionResult> {
@@ -413,23 +367,6 @@ export async function removeTaskAction(
       error: errorMessage(error, "Não foi possível excluir a tarefa."),
     };
   }
-}
-
-export async function deleteTaskAction(formData: FormData) {
-  try {
-    await deleteTask(getTaskId(formData));
-  } catch (error) {
-    redirectWithMessage(
-      "error",
-      error instanceof Error ? error.message : "Não foi possível excluir a tarefa.",
-    );
-  }
-
-  revalidatePath("/today");
-  revalidatePath("/calendar");
-  revalidatePath("/timeline");
-  revalidatePath("/rewards");
-  redirectWithMessage("message", "Tarefa excluída.");
 }
 
 export async function redeemRewardAction(formData: FormData) {

@@ -113,10 +113,19 @@ export async function apiJson<T>(path: string, init: RequestInit = {}) {
         : Array.isArray(body?.detail)
           ? body.detail.map((item: { msg?: string }) => item.msg).join("; ")
           : null;
-    throw new Error(detail || `A API respondeu com status ${response.status}.`);
+    // O status vai junto: quem chama distingue 404 de outras falhas.
+    throw Object.assign(
+      new Error(detail || `A API respondeu com status ${response.status}.`),
+      { status: response.status },
+    );
   }
 
   return body as T;
+}
+
+/** A API respondeu 404 (não existe ou não é desta pessoa). */
+export function isNotFound(error: unknown) {
+  return (error as { status?: number } | null)?.status === 404;
 }
 
 export async function getCurrentUser(): Promise<ApiUser | null> {
