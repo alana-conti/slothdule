@@ -165,7 +165,7 @@ test.describe("pop-up de nova tarefa", () => {
 
     await expect(page.getByRole("heading", { name: title })).toBeVisible();
     await expect(page.getByText("Levar a proposta impressa")).toBeVisible();
-    await expect(page.getByText("0 de 2 concluídas")).toBeVisible();
+    await expect(page.getByText("0 de 2 feitos")).toBeVisible();
     await expect(page.getByText("Revisar slides")).toBeVisible();
     await expect(page.getByText("Confirmar sala")).toBeVisible();
   });
