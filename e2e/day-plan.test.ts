@@ -2,6 +2,16 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { createTaskByForm, taskCard, todayKey, uniqueTitle } from "./fixtures";
 
+/**
+ * Faz a ação e espera a resposta dela. As actions vão numa fila: recarregar
+ * com uma ainda na fila perde a mudança (a tela já mudou antes da resposta).
+ */
+async function untilSaved(page: Page, act: () => Promise<unknown>) {
+  const saved = page.waitForResponse((res) => res.request().method() === "POST");
+  await act();
+  await saved;
+}
+
 function section(page: Page, heading: string) {
   return page
     .locator("section")
@@ -23,10 +33,14 @@ test.describe("plano do dia", () => {
     await expect(suggestions).toContainText(accepted);
     await expect(suggestions).toContainText(declined);
 
-    await taskCard(page, accepted).getByRole("button", { name: "Aceitar" }).click();
+    await untilSaved(page, () =>
+      taskCard(page, accepted).getByRole("button", { name: "Aceitar" }).click(),
+    );
     await expect(plan).toContainText(accepted);
 
-    await taskCard(page, declined).getByRole("button", { name: "Hoje não" }).click();
+    await untilSaved(page, () =>
+      taskCard(page, declined).getByRole("button", { name: "Hoje não" }).click(),
+    );
     const outside = section(page, "Também para hoje");
     await expect(outside).toContainText(declined);
     await expect(suggestions.filter({ hasText: declined })).toHaveCount(0);
@@ -111,7 +125,9 @@ test.describe("plano do dia", () => {
 
     const plan = page.getByRole("list", { name: "Plano do dia, em ordem" });
     for (const title of [first, second]) {
-      await taskCard(page, title).getByRole("button", { name: "Aceitar" }).click();
+      await untilSaved(page, () =>
+        taskCard(page, title).getByRole("button", { name: "Aceitar" }).click(),
+      );
       await expect(plan).toContainText(title);
     }
 
@@ -146,7 +162,9 @@ test.describe("plano do dia", () => {
 
     const plan = page.getByRole("list", { name: "Plano do dia, em ordem" });
     for (const title of [first, second]) {
-      await taskCard(page, title).getByRole("button", { name: "Aceitar" }).click();
+      await untilSaved(page, () =>
+        taskCard(page, title).getByRole("button", { name: "Aceitar" }).click(),
+      );
       await expect(plan).toContainText(title);
     }
 
@@ -165,7 +183,7 @@ test.describe("plano do dia", () => {
     await page.mouse.down();
     await page.mouse.move(from.x + 20, from.y - 10, { steps: 5 });
     await page.mouse.move(from.x + 20, to.y + 5, { steps: 10 });
-    await page.mouse.up();
+    await untilSaved(page, () => page.mouse.up());
     await expect.poll(order).toEqual([second, first]);
     // Arrastar não conta como clique: o título não entrou em edição.
     await expect(plan.getByLabel("Título da tarefa")).toHaveCount(0);

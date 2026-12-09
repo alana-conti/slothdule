@@ -26,6 +26,8 @@ export default defineConfig({
     {
       name: "setup",
       testMatch: "**/*.setup.ts",
+      // Roda depois de tudo, mesmo com teste falhando: senão as tarefas [e2e] se acumulam.
+      teardown: "cleanup",
     },
     {
       name: "chromium",
@@ -39,7 +41,6 @@ export default defineConfig({
     {
       name: "cleanup",
       use: { storageState: ".playwright/.auth/user.json" },
-      dependencies: ["chromium"],
       testMatch: "**/*.teardown.ts",
     },
   ],
