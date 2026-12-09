@@ -12,11 +12,19 @@ import {
 async function openTaskPage(page: Page, title: string, steps: string[]) {
   await createWithSteps(page, title, "Nota inicial", steps);
   const card = taskCard(page, title);
+  // Passos chegando devagar: clicar em "Detalhes" no meio do carregamento não
+  // pode prender a tela no Hoje (antes, a próxima ação voltava para lá).
+  const slowSteps = "**/api/tasks/*/subtasks";
+  await page.route(slowSteps, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 800));
+    await route.continue();
+  });
   await card.getByRole("button", { name: "Mostrar detalhes" }).click();
   await card.getByRole("link", { name: /^Detalhes/ }).click();
   await expect(
     page.getByRole("heading", { level: 1, name: title }),
   ).toBeVisible();
+  await page.unrouteAll({ behavior: "wait" });
   await page.waitForLoadState("networkidle");
 }
 
@@ -56,6 +64,7 @@ test.describe("tela da tarefa", () => {
 
     // Início e prioridade calculada moram aqui (o card só tem passos e nota).
     await expect(page.getByText("Prioridade calculada")).toBeVisible();
+    await page.getByRole("button", { name: "+ Início" }).click();
     const start = page.getByLabel("Data de início");
     await start.fill("2030-01-10");
     await start.blur();
@@ -69,6 +78,7 @@ test.describe("tela da tarefa", () => {
     release();
     await page.unrouteAll({ behavior: "wait" });
     await expectToast(page, "Tarefa concluída");
+    await expect(page).toHaveURL(/\/tasks\//);
 
     // Tudo ficou salvo no servidor.
     await page.reload();

@@ -97,6 +97,7 @@ export function TaskDetailView({
     );
     const [menuOpen, setMenuOpen] = useState(false);
     const [confirmingDelete, setConfirmingDelete] = useState(false);
+    const [editingStart, setEditingStart] = useState(false);
 
     const isDone = status === "done";
     const priority = calculatePriorityScore(
@@ -378,28 +379,40 @@ export function TaskDetailView({
                               }`
                             : "Sem pressa"}
                     </span>
-                    <label className={`${chipClasses} gap-1`}>
-                        Início
-                        <input
-                            aria-label="Data de início"
-                            className="min-h-5 cursor-pointer rounded bg-transparent text-sm text-sloth-ink outline-none focus:ring-2 focus:ring-sloth-moss/30"
-                            defaultValue={fields.startDate ?? ""}
-                            key={fields.startDate ?? ""}
-                            onBlur={(event) => {
-                                const next = event.target.value || null;
+                    {fields.startDate || editingStart ? (
+                        <label className={`${chipClasses} gap-1`}>
+                            Início
+                            <input
+                                aria-label="Data de início"
+                                autoFocus={editingStart}
+                                className="min-h-5 cursor-pointer rounded bg-transparent text-sm text-sloth-ink outline-none focus:ring-2 focus:ring-sloth-moss/30"
+                                defaultValue={fields.startDate ?? ""}
+                                key={fields.startDate ?? ""}
+                                onBlur={(event) => {
+                                    const next = event.target.value || null;
+                                    setEditingStart(false);
 
-                                if (next !== fields.startDate) {
-                                    saveFields({ startDate: next });
+                                    if (next !== fields.startDate) {
+                                        saveFields({ startDate: next });
+                                    }
+                                }}
+                                title={
+                                    fields.startDate
+                                        ? `Começa em ${formatDay(fields.startDate)}`
+                                        : "Sem data de início"
                                 }
-                            }}
-                            title={
-                                fields.startDate
-                                    ? `Começa em ${formatDay(fields.startDate)}`
-                                    : "Sem data de início"
-                            }
-                            type="date"
-                        />
-                    </label>
+                                type="date"
+                            />
+                        </label>
+                    ) : (
+                        <button
+                            className={`${chipClasses} cursor-pointer text-sloth-muted transition hover:bg-sloth-beige hover:text-sloth-forest`}
+                            onClick={() => setEditingStart(true)}
+                            type="button"
+                        >
+                            + Início
+                        </button>
+                    )}
                     {task.estimatedMinutes !== null ? (
                         <span className={chipClasses}>
                             {formatEstimatedMinutes(task.estimatedMinutes)}

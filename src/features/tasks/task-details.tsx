@@ -7,7 +7,6 @@ import { useToast } from "@/components/sloth/toast";
 import type { TaskFieldsPatch } from "@/features/tasks/actions";
 import {
     addSubtaskAction,
-    loadTaskDetailsAction,
     removeSubtaskAction,
     renameSubtaskAction,
     setSubtaskDoneAction,
@@ -431,17 +430,21 @@ export function TaskDetails({
     useEffect(() => {
         let active = true;
 
-        loadTaskDetailsAction(task.id)
-            .then((result) => {
+        fetch(`/api/tasks/${encodeURIComponent(task.id)}/subtasks`, {
+            cache: "no-store",
+        })
+            .then(async (response) => {
+                const body = await response.json();
+
                 if (!active) {
                     return;
                 }
 
-                if (result.ok) {
-                    setSubtasks(result.subtasks);
+                if (response.ok) {
+                    setSubtasks(body as Subtask[]);
                     setLoadError(null);
                 } else {
-                    setLoadError(result.error);
+                    setLoadError(body.error);
                 }
             })
             .catch(() => {

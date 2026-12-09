@@ -5,7 +5,6 @@ import { revalidatePath } from "next/cache";
 import {
   createSubtask,
   deleteSubtask,
-  listSubtasks,
   setSubtaskCompletion,
   updateSubtaskTitle,
 } from "@/features/tasks/data";
@@ -20,17 +19,6 @@ function failure(error: unknown, fallback: string) {
     ok: false as const,
     error: error instanceof Error ? error.message : fallback,
   };
-}
-
-/** Passos de uma tarefa, carregados ao abrir o card. */
-export async function loadTaskDetailsAction(
-  taskId: string,
-): Promise<Result<{ subtasks: Subtask[] }>> {
-  try {
-    return { ok: true, subtasks: await listSubtasks(taskId) };
-  } catch (error) {
-    return failure(error, "Não foi possível carregar os passos.");
-  }
 }
 
 export async function addSubtaskAction(
