@@ -463,25 +463,55 @@ describe("antecipação do dia", () => {
   const today = "2026-06-12";
   const old = "2026-05-01T12:00:00Z";
 
-  it("prefere o prazo mais perto e, no empate, a tarefa mais longa", () => {
-    const tasks = [
-      createTask({ id: "longe", dueDate: "2026-06-20", createdAt: old }),
-      createTask({ id: "curta", dueDate: "2026-06-15", estimatedMinutes: 30, createdAt: old }),
-      createTask({ id: "longa", dueDate: "2026-06-15", estimatedMinutes: 180, createdAt: old }),
-      createTask({ id: "sem-data", dueDate: null, createdAt: old }),
-    ];
+  const dayAfter = (dateKey: string, days: number) =>
+    new Date(Date.parse(`${dateKey}T00:00:00Z`) + days * 86_400_000)
+      .toISOString()
+      .slice(0, 10);
 
-    expect(pickHeadStart(tasks, today)?.id).toBe("longa");
+  it("sorteia entre prazos próximos e Sem pressa, e a escolha vale o dia todo", () => {
+    const tasks = [
+      createTask({ id: "perto", dueDate: "2026-06-15", createdAt: old }),
+      createTask({ id: "semana", dueDate: "2026-06-20", createdAt: old }),
+      createTask({ id: "sem-data", dueDate: null, createdAt: old }),
+      createTask({ id: "fora-da-janela", dueDate: "2026-06-27", createdAt: old }),
+      createTask({ id: "so-inicio", dueDate: null, startDate: "2026-06-20", createdAt: old }),
+    ];
+    const picked = pickHeadStart(tasks, today)?.id;
+
+    expect(["perto", "semana", "sem-data"]).toContain(picked);
+    expect(pickHeadStart(tasks, today)?.id).toBe(picked);
+    expect(pickHeadStart([...tasks].reverse(), today)?.id).toBe(picked);
   });
 
-  it("sem prazo próximo, sugere a mais antiga de Sem pressa", () => {
-    const tasks = [
-      createTask({ id: "fora-da-janela", dueDate: "2026-06-27", createdAt: old }),
-      createTask({ id: "nova", dueDate: null, createdAt: "2026-06-01T12:00:00Z" }),
-      createTask({ id: "antiga", dueDate: null, createdAt: old }),
-    ];
+  it("muda de um dia para o outro", () => {
+    const tasks = ["a", "b", "c", "d", "e"].map((id) =>
+      createTask({ id, dueDate: null, createdAt: old }),
+    );
+    const picks = new Set(
+      Array.from({ length: 30 }, (_, day) => pickHeadStart(tasks, dayAfter(today, day))?.id),
+    );
 
-    expect(pickHeadStart(tasks, today)?.id).toBe("antiga");
+    expect(picks.size).toBeGreaterThanOrEqual(4);
+  });
+
+  it("o prazo mais perto tem mais chance que Sem pressa", () => {
+    const wins = { perto: 0, "sem-data": 0 };
+
+    for (let day = 0; day < 365; day += 1) {
+      const date = dayAfter(today, day);
+      const picked = pickHeadStart(
+        [
+          createTask({ id: "perto", dueDate: dayAfter(date, 1), createdAt: old }),
+          createTask({ id: "sem-data", dueDate: null, createdAt: old }),
+        ],
+        date,
+      )!.id as keyof typeof wins;
+      wins[picked] += 1;
+    }
+
+    // Peso 2 contra 1: perto de 2/3 das vezes, mas Sem pressa também aparece.
+    expect(wins.perto).toBeGreaterThan(wins["sem-data"]);
+    expect(wins["sem-data"]).toBeGreaterThan(60);
   });
 
   it("ignora o que já é de hoje, não está a fazer ou foi criado hoje", () => {

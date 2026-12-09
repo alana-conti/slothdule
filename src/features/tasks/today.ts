@@ -55,7 +55,9 @@ function addDays(dateKey: string, days: number) {
 }
 
 function daysBetween(fromKey: string, toKey: string) {
-  return Math.round((parseDateKey(toKey) - parseDateKey(fromKey)) / MILLISECONDS_PER_DAY);
+  return Math.round(
+    (parseDateKey(toKey) - parseDateKey(fromKey)) / MILLISECONDS_PER_DAY,
+  );
 }
 
 /**
@@ -188,8 +190,7 @@ export function groupTasksForToday(
     completed: tasks
       .filter(
         (task) =>
-          task.status === "done" &&
-          getTaskCompletedDateKey(task) !== todayDate,
+          task.status === "done" && getTaskCompletedDateKey(task) !== todayDate,
       )
       .sort((left, right) =>
         getCompletedTimestamp(right).localeCompare(getCompletedTimestamp(left)),
@@ -322,9 +323,42 @@ export function groupDayPlan(
   };
 }
 
+/** Número em (0, 1) fixo para a tarefa no dia: o sorteio não muda a cada recarga. */
+function dailyRoll(todayDate: string, taskId: string) {
+  let hash = 2166136261;
+
+  for (const char of `${todayDate}:${taskId}`) {
+    hash = Math.imul(hash ^ char.charCodeAt(0), 16777619);
+  }
+
+  // Mistura final (murmur3): datas vizinhas viram números bem diferentes.
+  hash ^= hash >>> 16;
+  hash = Math.imul(hash, 0x85ebca6b);
+  hash ^= hash >>> 13;
+  hash = Math.imul(hash, 0xc2b2ae35);
+  hash ^= hash >>> 16;
+
+  return ((hash >>> 0) + 1) / 4294967297;
+}
+
+/** Prazo amanhã pesa 2; no fim da janela, 1,5; Sem pressa, 1. */
+function headStartWeight(task: Task, todayDate: string) {
+  if (task.dueDate === null) {
+    return 1;
+  }
+
+  const daysLeft = daysBetween(todayDate, task.dueDate);
+
+  return (
+    1.5 +
+    (0.5 * (HEAD_START_WINDOW_DAYS - daysLeft)) / (HEAD_START_WINDOW_DAYS - 1)
+  );
+}
+
 /**
  * Uma tarefa futura para adiantar hoje, sem olhar a carga (quase ninguém
- * preenche a estimativa). Primeiro prazos próximos, depois Sem pressa.
+ * preenche a estimativa). Sorteada entre prazos próximos e Sem pressa, com um
+ * pouco mais de chance para o que vence antes; o sorteio vale o dia todo.
  */
 export function pickHeadStart(tasks: Task[], todayDate: string) {
   // Uma por dia: se já decidiu (aceitou ou recusou) uma antecipação hoje, chega.
@@ -348,26 +382,28 @@ export function pickHeadStart(tasks: Task[], todayDate: string) {
       // Recusada há pouco: descansa uns dias.
       !(task.planDate !== null && task.planDate > snoozedSince) &&
       // Criada hoje ainda não pede antecipação.
-      getTodayDateKey(new Date(task.createdAt)) < todayDate,
+      getTodayDateKey(new Date(task.createdAt)) < todayDate &&
+      // Prazo nos próximos dias, ou em Sem pressa (sem prazo nem início).
+      (task.dueDate === null
+        ? task.startDate === null
+        : task.dueDate > todayDate && task.dueDate <= lastDay),
   );
-  const dated = candidates
-    .filter(
-      (task) =>
-        task.dueDate !== null &&
-        task.dueDate > todayDate &&
-        task.dueDate <= lastDay,
-    )
-    .sort(
-      (left, right) =>
-        left.dueDate!.localeCompare(right.dueDate!) ||
-        (right.estimatedMinutes ?? 0) - (left.estimatedMinutes ?? 0) ||
-        left.createdAt.localeCompare(right.createdAt),
-    );
-  const someday = candidates
-    .filter((task) => task.dueDate === null && task.startDate === null)
-    .sort((left, right) => left.createdAt.localeCompare(right.createdAt));
 
-  return dated[0] ?? someday[0] ?? null;
+  // Sorteio com peso (Efraimidis–Spirakis): a maior chave roll^(1/peso) ganha.
+  let picked: Task | null = null;
+  let best = -1;
+
+  for (const task of candidates) {
+    const key =
+      dailyRoll(todayDate, task.id) ** (1 / headStartWeight(task, todayDate));
+
+    if (key > best) {
+      best = key;
+      picked = task;
+    }
+  }
+
+  return picked;
 }
 
 const weekdayFormat = new Intl.DateTimeFormat("pt-BR", {
