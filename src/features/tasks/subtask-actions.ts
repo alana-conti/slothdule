@@ -5,13 +5,11 @@ import { revalidatePath } from "next/cache";
 import {
   createSubtask,
   deleteSubtask,
-  listAttachments,
-  listReminders,
   listSubtasks,
   setSubtaskCompletion,
   updateSubtaskTitle,
 } from "@/features/tasks/data";
-import type { Attachment, Reminder, Subtask } from "@/types/tasks";
+import type { Subtask } from "@/types/tasks";
 
 // As ações devolvem o resultado: a tela já mudou antes (card e tela da tarefa).
 
@@ -24,24 +22,14 @@ function failure(error: unknown, fallback: string) {
   };
 }
 
-/** Passos, lembretes e anexos de uma tarefa, carregados ao abrir o card. */
-export async function loadTaskDetailsAction(taskId: string): Promise<
-  Result<{
-    attachments: Attachment[];
-    reminders: Reminder[];
-    subtasks: Subtask[];
-  }>
-> {
+/** Passos de uma tarefa, carregados ao abrir o card. */
+export async function loadTaskDetailsAction(
+  taskId: string,
+): Promise<Result<{ subtasks: Subtask[] }>> {
   try {
-    const [subtasks, reminders, attachments] = await Promise.all([
-      listSubtasks(taskId),
-      listReminders(taskId),
-      listAttachments(taskId),
-    ]);
-
-    return { ok: true, attachments, reminders, subtasks };
+    return { ok: true, subtasks: await listSubtasks(taskId) };
   } catch (error) {
-    return failure(error, "Não foi possível carregar os detalhes.");
+    return failure(error, "Não foi possível carregar os passos.");
   }
 }
 

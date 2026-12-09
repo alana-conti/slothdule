@@ -27,13 +27,12 @@ test.describe("card aberto da tarefa", () => {
     const first = card.getByRole("checkbox", { name: "Revisar slides" });
     await expect(first).not.toBeChecked();
 
-    // Os outros detalhes começam recolhidos e abrem ao clicar.
-    const more = card.getByRole("button", { name: /^Detalhes/ });
-    await expect(more).toHaveAttribute("aria-expanded", "false");
-    await expect(card.getByLabel("Início")).toBeHidden();
-    await more.click();
-    await expect(card.getByLabel("Início")).toBeVisible();
-    await expect(card).toContainText("Lembrete");
+    // O resto (início, lembretes, anexos) fica na tela da tarefa.
+    await expect(card.getByLabel("Início")).toHaveCount(0);
+    await expect(card.getByRole("link", { name: /^Detalhes/ })).toHaveAttribute(
+      "href",
+      /\/tasks\//,
+    );
 
     // A API demora: o passo e o contador mudam antes da resposta.
     let release!: () => void;

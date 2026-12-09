@@ -21,7 +21,6 @@ import {
   wasInEarlierPlan,
 } from "@/features/tasks/today";
 import type { DayPlanGroups } from "@/features/tasks/today";
-import { calculatePriorityScore } from "@/lib/priority";
 import type { Category, Task } from "@/types/tasks";
 
 type TaskSectionProps = {
@@ -57,11 +56,7 @@ type FocusAreaProps = {
  * Área fixa com FOCUS_LIMIT espaços para o que está em andamento. Passar do
  * limite não é bloqueado: só muda o tom, para a pessoa perceber sozinha.
  */
-function FocusArea({
-  categories,
-  tasks,
-  todayDate,
-}: FocusAreaProps) {
+function FocusArea({ categories, tasks, todayDate }: FocusAreaProps) {
   const isOver = tasks.length > FOCUS_LIMIT;
   const freeSlots = Math.max(0, FOCUS_LIMIT - tasks.length);
 
@@ -104,7 +99,6 @@ function FocusArea({
             // Em foco pode vir de qualquer data: o atraso continua visível.
             isOverdue={isTaskOverdue(task, todayDate)}
             key={task.id}
-            priority={calculatePriorityScore(task, todayDate)}
             task={task}
           />
         ))}
@@ -138,18 +132,13 @@ function FocusArea({
 type CompletedTodayAreaProps = {
   categories: Category[];
   tasks: Task[];
-  todayDate: string;
 };
 
 /**
  * O que já saiu da frente hoje. Começa recolhida para não pesar na lista, mas o
  * contador fica sempre à vista: ver o número subir é o que dá gás.
  */
-function CompletedTodayArea({
-  categories,
-  tasks,
-  todayDate,
-}: CompletedTodayAreaProps) {
+function CompletedTodayArea({ categories, tasks }: CompletedTodayAreaProps) {
   const count = tasks.length;
 
   return (
@@ -197,12 +186,7 @@ function CompletedTodayArea({
       <div className="grid gap-2 px-3 pb-3">
         {count > 0 ? (
           tasks.map((task) => (
-            <TaskRow
-              categories={categories}
-              key={task.id}
-              priority={calculatePriorityScore(task, todayDate)}
-              task={task}
-            />
+            <TaskRow categories={categories} key={task.id} task={task} />
           ))
         ) : (
           <p className="rounded-2xl border border-dashed border-sloth-leaf/30 px-4 py-5 text-center text-sm text-sloth-muted">
@@ -263,7 +247,6 @@ function TaskSection({
               isOverdue={isTaskOverdue(task, todayDate)}
               key={task.id}
               plan={planDate ? { date: planDate, mode: "out" } : undefined}
-              priority={calculatePriorityScore(task, todayDate)}
               task={task}
             />
           ))}
@@ -278,7 +261,6 @@ function TaskSection({
         <CompletedTodayArea
           categories={categories}
           tasks={completedTodayTasks}
-          todayDate={todayDate}
         />
       ) : null}
     </section>
@@ -357,7 +339,6 @@ function DayPlanSection({
                 mode: "in",
                 tag: isHeadStart ? "Adiantada" : undefined,
               },
-              priority: calculatePriorityScore(task, todayDate),
               task,
             };
           })}
@@ -393,7 +374,6 @@ function DayPlanSection({
                 reason: headStartReason(headStart, todayDate),
                 tag: "Adiantar",
               }}
-              priority={calculatePriorityScore(headStart, todayDate)}
               task={headStart}
             />
           ) : null}
@@ -409,7 +389,6 @@ function DayPlanSection({
                   ? "Estava no plano"
                   : undefined,
               }}
-              priority={calculatePriorityScore(task, todayDate)}
               task={task}
             />
           ))}
@@ -424,11 +403,7 @@ function DayPlanSection({
         </p>
       ) : null}
 
-      <CompletedTodayArea
-        categories={categories}
-        tasks={completedTodayTasks}
-        todayDate={todayDate}
-      />
+      <CompletedTodayArea categories={categories} tasks={completedTodayTasks} />
     </section>
   );
 }

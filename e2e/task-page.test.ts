@@ -13,7 +13,7 @@ async function openTaskPage(page: Page, title: string, steps: string[]) {
   await createWithSteps(page, title, "Nota inicial", steps);
   const card = taskCard(page, title);
   await card.getByRole("button", { name: "Mostrar detalhes" }).click();
-  await card.getByRole("link", { name: /Lembretes e anexos/ }).click();
+  await card.getByRole("link", { name: /^Detalhes/ }).click();
   await expect(
     page.getByRole("heading", { level: 1, name: title }),
   ).toBeVisible();
@@ -54,6 +54,13 @@ test.describe("tela da tarefa", () => {
       { timeout: 1000 },
     );
 
+    // Início e prioridade calculada moram aqui (o card só tem passos e nota).
+    await expect(page.getByText("Prioridade calculada")).toBeVisible();
+    const start = page.getByLabel("Data de início");
+    await start.fill("2030-01-10");
+    await start.blur();
+    await expect(start).toHaveValue("2030-01-10", { timeout: 1000 });
+
     await page.getByRole("button", { name: "Concluir tarefa" }).click();
     await expect(
       page.getByRole("button", { name: "Reabrir tarefa" }),
@@ -77,6 +84,7 @@ test.describe("tela da tarefa", () => {
     await expect(
       page.getByRole("button", { name: "Reabrir tarefa" }),
     ).toBeVisible();
+    await expect(page.getByLabel("Data de início")).toHaveValue("2030-01-10");
   });
 
   test("se a API falhar, o link novo some e avisa", async ({ page }) => {

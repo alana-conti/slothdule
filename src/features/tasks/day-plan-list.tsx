@@ -26,13 +26,11 @@ import type {
 import { useDayPlanActions } from "@/features/tasks/day-plan-actions";
 import { TaskRow } from "@/features/tasks/task-row";
 import type { TaskRowPlan } from "@/features/tasks/task-row";
-import type { PriorityScoreResult } from "@/lib/priority";
 import type { Category, Task } from "@/types/tasks";
 
 export type DayPlanItem = {
     isOverdue: boolean;
     plan: TaskRowPlan;
-    priority: PriorityScoreResult;
     task: Task;
 };
 
@@ -114,7 +112,6 @@ function SortableRow({
                 categories={categories}
                 isOverdue={item.isOverdue}
                 plan={item.plan}
-                priority={item.priority}
                 task={item.task}
             />
         </li>

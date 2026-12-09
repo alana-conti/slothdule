@@ -185,15 +185,15 @@ Visual sugerido:
 
 ## 14. Card aberto da tarefa
 
-- Clicar no card (no plano do dia ou fora dele) abre o detalhe ali mesmo (`src/features/tasks/task-details.tsx`), sem trocar de página. Observações e passos aparecem primeiro; os outros campos (início, lembrete, anexos, prioridade calculada) ficam em "Detalhes", que começa recolhido. Aberto, em telas largas vira uma segunda coluna à direita; no celular, fica embaixo.
+- Clicar no card (no plano do dia ou fora dele) abre o detalhe ali mesmo (`src/features/tasks/task-details.tsx`), sem trocar de página. Em telas largas, os passos ocupam a coluna da esquerda (a maior) e as observações ficam numa coluna estreita à direita. No celular, tudo fica numa coluna só, com os passos primeiro. O card não mostra mais nada além disso: o resto mora na tela da tarefa.
 - Fechado, o card já mostra "1/3 passos" e "Nota" quando há passos ou observação. A contagem vem junto com a tarefa na lista (`subtask_total` e `subtask_done`), sem buscar os passos.
-- Passos se marcam, renomeiam (clique no texto), apagam (×) e criam ("+ Adicionar um passo", Enter cria o próximo) dentro do card. Observações e início se editam no lugar. Tudo muda na hora; se a API recusar, volta como estava e aparece um aviso.
-- Não existe mais o botão "Editar" com o formulário inteiro: título, prioridade, categoria, prazo e estimativa já se editam na própria linha. Lembretes e anexos aparecem resumidos; para gerenciá-los, o link "Lembretes e anexos" abre a página da tarefa.
+- Passos se marcam, renomeiam (clique no texto), apagam (×) e criam ("+ Adicionar um passo", Enter cria o próximo) dentro do card. Observações se editam no lugar. Tudo muda na hora; se a API recusar, volta como estava e aparece um aviso.
+- Não existe mais o botão "Editar" com o formulário inteiro: título, prioridade, categoria, prazo e estimativa já se editam na própria linha. Início, lembretes, anexos e a prioridade calculada ficam na tela da tarefa, aberta pelo link "Detalhes →" no rodapé do card.
 
 ## 15. Tela da tarefa
 
-- `/tasks/[id]` (`src/features/tasks/task-detail-view.tsx`) é compacta: um cabeçalho com o círculo de concluir, o título e chips (status, categoria e prioridade editáveis; prazo, início e estimativa só para ler). Arquivar e Excluir ficam no menu "⋯"; excluir pede confirmação e volta para Hoje.
-- Em telas largas, duas colunas: observações e passos à esquerda (os mesmos blocos do card aberto, `TaskNote` e `TaskSteps`), lembretes e anexos à direita. No celular, uma coluna só.
+- `/tasks/[id]` (`src/features/tasks/task-detail-view.tsx`) é compacta: um cabeçalho com o círculo de concluir, o título e chips (status, categoria, prioridade e início editáveis; prazo e estimativa só para ler). Arquivar e Excluir ficam no menu "⋯"; excluir pede confirmação e volta para Hoje.
+- Em telas largas, duas colunas: observações e passos à esquerda (os mesmos blocos do card aberto, `TaskNote` e `TaskSteps`), lembretes, anexos e a prioridade calculada (recolhida) à direita. No celular, uma coluna só.
 - Seções têm só um rótulo pequeno ("Passos", "Lembretes"), sem títulos grandes. O tom acolhedor fica nos estados vazios, numa frase curta.
 - Formulários só aparecem ao clicar: "+ Novo lembrete", "+ Link", "+ Arquivo" e "+ Gravar áudio" abrem cada um no lugar. Links, documentos e áudios formam uma lista única de anexos.
 - Status, campos, passos, lembretes e links mudam na hora e voltam com aviso se a API recusar. Upload de arquivo e de áudio espera o servidor (mostra "Enviando…"), porque não há arquivo antes do upload.

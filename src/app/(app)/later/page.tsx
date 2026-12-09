@@ -4,7 +4,6 @@ import { redirect } from "next/navigation";
 import { listCategories, listTasks } from "@/features/tasks/data";
 import { TaskRow } from "@/features/tasks/task-row";
 import { getTodayDateKey, groupTasksForToday } from "@/features/tasks/today";
-import { calculatePriorityScore } from "@/lib/priority";
 import { getCurrentUser } from "@/lib/api/server";
 
 export default async function LaterPage() {
@@ -46,12 +45,7 @@ export default async function LaterPage() {
           >
             <div className="grid gap-2">
               {someday.map((task) => (
-                <TaskRow
-                  categories={categories}
-                  key={task.id}
-                  priority={calculatePriorityScore(task, todayDate)}
-                  task={task}
-                />
+                <TaskRow categories={categories} key={task.id} task={task} />
               ))}
             </div>
           </section>

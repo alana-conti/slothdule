@@ -12,7 +12,7 @@ import {
   getTodayDateKey,
   groupTasksForToday,
 } from "@/features/tasks/today";
-import { calculatePriorityScore, getEffectivePriority } from "@/lib/priority";
+import { getEffectivePriority } from "@/lib/priority";
 import { getCurrentUser } from "@/lib/api/server";
 
 
@@ -169,7 +169,6 @@ export default async function TodayPage({ searchParams }: TodayPageProps) {
                   <TaskRow
                     categories={categories}
                     key={task.id}
-                    priority={calculatePriorityScore(task, todayDate)}
                     task={task}
                   />
                 ))}

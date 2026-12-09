@@ -36,7 +36,6 @@ import {
     getTaskDailyEstimatedMinutes,
     getTaskDurationDays,
 } from "@/features/tasks/today";
-import type { PriorityScoreResult } from "@/lib/priority";
 import { playCompletionSound, playDayCompleteSound } from "@/lib/audio/sounds";
 import type { Category, Task, TaskStatus } from "@/types/tasks";
 
@@ -58,7 +57,6 @@ type TaskRowProps = {
     focusable?: boolean;
     isOverdue?: boolean;
     plan?: TaskRowPlan;
-    priority: PriorityScoreResult;
     task: Task;
 };
 
@@ -118,7 +116,6 @@ export function TaskRow({
     focusable = false,
     isOverdue = false,
     plan,
-    priority,
     task,
 }: TaskRowProps) {
     const { toast } = useToast();
@@ -777,47 +774,7 @@ export function TaskRow({
                         onCountsChange={handleCountsChange}
                         onSave={saveFields}
                         task={task}
-                    >
-                        {!isFinished ? (
-                            <details className="group/priority mt-3 rounded-2xl border border-dashed border-sloth-border/50 bg-sloth-cream/35 p-3.5 text-xs">
-                                <summary className="flex cursor-pointer list-none items-center justify-between font-medium text-sloth-muted transition select-none hover:text-sloth-forest">
-                                    <span>
-                                        Prioridade calculada:{" "}
-                                        <strong className="font-semibold text-sloth-ink">
-                                            {priority.score} pts
-                                        </strong>
-                                    </span>
-                                    <span
-                                        aria-hidden="true"
-                                        className="text-[10px] text-sloth-muted/70 transition-transform group-open/priority:rotate-180"
-                                    >
-                                        ▼
-                                    </span>
-                                </summary>
-                                <ul className="mt-2.5 space-y-1.5 leading-relaxed text-sloth-muted">
-                                    {priority.reasons.map((reason, index) => (
-                                        <li
-                                            className="flex items-center justify-between gap-4 border-b border-sloth-border/20 pb-1 last:border-0 last:pb-0"
-                                            key={index}
-                                        >
-                                            <span>{reason.description}</span>
-                                            <span
-                                                className={`shrink-0 font-semibold ${
-                                                    reason.points >= 0
-                                                        ? "text-sloth-leaf"
-                                                        : "text-sloth-terracotta"
-                                                }`}
-                                            >
-                                                {reason.points >= 0
-                                                    ? `+${reason.points}`
-                                                    : reason.points}
-                                            </span>
-                                        </li>
-                                    ))}
-                                </ul>
-                            </details>
-                        ) : null}
-                    </TaskDetails>
+                    />
 
                     <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-sloth-border/50 pt-4">
                         {plan?.mode === "in" ? (
@@ -857,7 +814,7 @@ export function TaskRow({
                             className="ml-auto inline-flex min-h-10 items-center gap-1 rounded-xl px-3 text-sm font-medium text-sloth-forest transition hover:bg-sloth-beige"
                             href={`/tasks/${task.id}`}
                         >
-                            Lembretes e anexos
+                            Detalhes
                             <span aria-hidden="true">→</span>
                         </Link>
                     </div>

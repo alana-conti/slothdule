@@ -18,8 +18,12 @@ import { TaskAttachments } from "@/features/tasks/task-attachments";
 import { TaskNote, TaskSteps } from "@/features/tasks/task-details";
 import { priorityOptions } from "@/features/tasks/task-field-editor";
 import { TaskReminders, panelClasses } from "@/features/tasks/task-reminders";
-import { formatEstimatedMinutes } from "@/features/tasks/today";
+import {
+    formatEstimatedMinutes,
+    getTodayDateKey,
+} from "@/features/tasks/today";
 import { playCompletionSound, playDayCompleteSound } from "@/lib/audio/sounds";
+import { calculatePriorityScore } from "@/lib/priority";
 import {
     taskStatuses,
     type Attachment,
@@ -87,6 +91,7 @@ export function TaskDetailView({
             categoryId: task.categoryId,
             description: task.description,
             priority: task.priority,
+            startDate: task.startDate,
         },
         (current, patch: TaskFieldsPatch) => ({ ...current, ...patch }),
     );
@@ -94,6 +99,10 @@ export function TaskDetailView({
     const [confirmingDelete, setConfirmingDelete] = useState(false);
 
     const isDone = status === "done";
+    const priority = calculatePriorityScore(
+        { ...task, ...fields, status },
+        getTodayDateKey(),
+    );
     const categoryOptions = categories.map((item) => ({
         label: item.name,
         value: item.id,
@@ -369,11 +378,28 @@ export function TaskDetailView({
                               }`
                             : "Sem pressa"}
                     </span>
-                    {task.startDate ? (
-                        <span className={chipClasses}>
-                            Começa {formatDay(task.startDate)}
-                        </span>
-                    ) : null}
+                    <label className={`${chipClasses} gap-1`}>
+                        Início
+                        <input
+                            aria-label="Data de início"
+                            className="min-h-5 cursor-pointer rounded bg-transparent text-sm text-sloth-ink outline-none focus:ring-2 focus:ring-sloth-moss/30"
+                            defaultValue={fields.startDate ?? ""}
+                            key={fields.startDate ?? ""}
+                            onBlur={(event) => {
+                                const next = event.target.value || null;
+
+                                if (next !== fields.startDate) {
+                                    saveFields({ startDate: next });
+                                }
+                            }}
+                            title={
+                                fields.startDate
+                                    ? `Começa em ${formatDay(fields.startDate)}`
+                                    : "Sem data de início"
+                            }
+                            type="date"
+                        />
+                    </label>
                     {task.estimatedMinutes !== null ? (
                         <span className={chipClasses}>
                             {formatEstimatedMinutes(task.estimatedMinutes)}
@@ -403,6 +429,45 @@ export function TaskDetailView({
                         attachments={attachments}
                         taskId={task.id}
                     />
+                    {status !== "done" && status !== "archived" ? (
+                        <details className="group/priority rounded-2xl border border-dashed border-sloth-border/50 bg-sloth-cream/35 p-3.5 text-xs">
+                            <summary className="flex cursor-pointer list-none items-center justify-between font-medium text-sloth-muted transition select-none hover:text-sloth-forest">
+                                <span>
+                                    Prioridade calculada:{" "}
+                                    <strong className="font-semibold text-sloth-ink">
+                                        {priority.score} pts
+                                    </strong>
+                                </span>
+                                <span
+                                    aria-hidden="true"
+                                    className="text-[10px] text-sloth-muted/70 transition-transform group-open/priority:rotate-180"
+                                >
+                                    ▼
+                                </span>
+                            </summary>
+                            <ul className="mt-2.5 space-y-1.5 leading-relaxed text-sloth-muted">
+                                {priority.reasons.map((reason, index) => (
+                                    <li
+                                        className="flex items-center justify-between gap-4 border-b border-sloth-border/20 pb-1 last:border-0 last:pb-0"
+                                        key={index}
+                                    >
+                                        <span>{reason.description}</span>
+                                        <span
+                                            className={`shrink-0 font-semibold ${
+                                                reason.points >= 0
+                                                    ? "text-sloth-leaf"
+                                                    : "text-sloth-terracotta"
+                                            }`}
+                                        >
+                                            {reason.points >= 0
+                                                ? `+${reason.points}`
+                                                : reason.points}
+                                        </span>
+                                    </li>
+                                ))}
+                            </ul>
+                        </details>
+                    ) : null}
                     <p className="px-1 text-xs text-sloth-muted">
                         Criada em{" "}
                         {new Intl.DateTimeFormat("pt-BR", {
