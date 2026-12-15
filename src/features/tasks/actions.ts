@@ -17,6 +17,7 @@ import {
   redeemReward,
   setDayPlan,
 } from "@/features/tasks/data";
+import { shiftDateKey } from "@/features/tasks/quick-parse";
 import { getTodayDateKey, isDayComplete } from "@/features/tasks/today";
 import {
   taskPriorities,
@@ -125,19 +126,22 @@ export async function createTaskAction(
       .map((value) => String(value).trim())
       .filter(Boolean);
     const input = parseTaskInput(formData);
-    const planToday = formData.get("planToday") === "1";
-    const today = getTodayDateKey();
+    const plan = getText(formData, "plan");
+    const planDay =
+      plan === "today" || plan === "tomorrow"
+        ? shiftDateKey(getTodayDateKey(), plan === "tomorrow" ? 1 : 0)
+        : null;
 
-    // "Hoje" é intenção, não prazo: começa hoje e nunca fica atrasada.
-    if (planToday) {
-      input.startDate ??= today;
+    // "Hoje" e "Amanhã" são intenção, não prazo: começa no dia e nunca fica atrasada.
+    if (planDay) {
+      input.startDate ??= planDay;
     }
 
     task = await createTask(input, subtasks);
 
-    if (planToday) {
-      // Se falhar, a tarefa já existe e aparece em "Também para hoje": nada se perde.
-      await decideDayPlanTask(today, task.id, true).catch(() => undefined);
+    if (planDay) {
+      // Se falhar, a tarefa já existe e aparece no dia em "Também para hoje": nada se perde.
+      await decideDayPlanTask(planDay, task.id, true).catch(() => undefined);
     }
   } catch (error) {
     return {

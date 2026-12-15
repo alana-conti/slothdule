@@ -94,6 +94,33 @@ test.describe("plano do dia", () => {
     await expect(taskCard(page, title)).toBeVisible();
   });
 
+  test("criada para Amanhã fica fora do plano de hoje, sem prazo, nas próximas", async ({
+    page,
+  }) => {
+    const title = uniqueTitle("Intencao do dia seguinte");
+    await page.goto("/today");
+    await page.waitForLoadState("networkidle");
+    await page.getByRole("button", { name: "Nova tarefa" }).click();
+    const dialog = newTaskDialog(page);
+    await fillNewTask(dialog, { title });
+    await dialog.getByRole("button", { name: /^Quando:/ }).click();
+    await dialog.getByRole("option", { name: "Amanhã" }).click();
+    await dialog.getByRole("button", { name: "Criar tarefa" }).click();
+
+    const upcoming = section(page, "Próximas tarefas");
+    await expect(upcoming).toContainText(title);
+    await expect(
+      upcoming.locator("article").filter({ hasText: title }).getByRole("button", { name: "Alterar prazo" }),
+    ).toHaveText("Sem prazo");
+    // Nem no plano de hoje, nem sugerida (a lista e a região podem nem existir).
+    await expect(
+      page.getByRole("list", { name: "Plano do dia, em ordem" }).filter({ hasText: title }),
+    ).toHaveCount(0);
+    await expect(
+      page.getByRole("region", { name: "Sugestões para o plano" }).filter({ hasText: title }),
+    ).toHaveCount(0);
+  });
+
   test("aceitar, recusar e aceitar todas movem a tarefa na hora; se a API falhar, volta", async ({
     page,
   }) => {

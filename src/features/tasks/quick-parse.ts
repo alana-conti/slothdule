@@ -3,13 +3,16 @@ import type { TaskPriority } from "@/types/tasks";
 
 export type CategoryHint = "" | "mercado" | "financeiro" | "trabalho";
 
+/** Em que Plano do dia a tarefa entra ao ser criada; vazio = em nenhum. */
+export type PlanDay = "" | "today" | "tomorrow";
+
 export type QuickParse = {
     /** Título sem as palavras que viraram prazo e prioridade. */
     title: string;
     /** Prazo `YYYY-MM-DD`; vazio = sem prazo. */
     dueDate: string;
-    /** "hoje" é intenção, não prazo: entra no Plano do dia, sem data de entrega. */
-    planToday: boolean;
+    /** "hoje" e "amanhã" são intenção, não prazo: entram no Plano do dia, sem data de entrega. */
+    plan: PlanDay;
     priority: TaskPriority;
     categoryHint: CategoryHint;
     /** Palavras reconhecidas, na ordem do texto, para mostrar à pessoa. */
@@ -48,16 +51,16 @@ function nextFriday(today: string) {
 export function parseQuickText(text: string, today = getTodayDateKey()): QuickParse {
     // Sem nada no texto, fica em Sem pressa: prazo só quando a pessoa pede.
     let dueDate = "";
-    let planToday = false;
+    let plan: PlanDay = "";
 
     if (word(NO_DATE).test(text)) {
         // "algum dia" vence qualquer outra palavra de data.
     } else if (word(TOMORROW).test(text)) {
-        dueDate = shiftDateKey(today, 1);
+        plan = "tomorrow";
     } else if (word(FRIDAY).test(text)) {
         dueDate = nextFriday(today);
     } else if (word(TODAY).test(text)) {
-        planToday = true;
+        plan = "today";
     }
 
     let priority: TaskPriority = "medium";
@@ -86,5 +89,5 @@ export function parseQuickText(text: string, today = getTodayDateKey()): QuickPa
     title = title.replace(TRAILING_CONNECTOR, "");
     title = title ? title.charAt(0).toUpperCase() + title.slice(1) : text.trim();
 
-    return { title, dueDate, planToday, priority, categoryHint, matched };
+    return { title, dueDate, plan, priority, categoryHint, matched };
 }

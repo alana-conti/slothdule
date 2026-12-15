@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { parseQuickText } from "@/features/tasks/quick-parse";
+import { parseQuickText, shiftDateKey } from "@/features/tasks/quick-parse";
 
 // Quarta-feira.
 const today = "2026-12-02";
@@ -10,7 +10,7 @@ describe("parseQuickText", () => {
         expect(parseQuickText("comprar pão", today)).toEqual({
             title: "Comprar pão",
             dueDate: "",
-            planToday: false,
+            plan: "",
             priority: "medium",
             categoryHint: "",
             matched: [],
@@ -20,7 +20,7 @@ describe("parseQuickText", () => {
     it("entende palavras acentuadas e tira prazo e prioridade do título", () => {
         const result = parseQuickText("Reunião com cliente amanhã crítico", today);
 
-        expect(result.dueDate).toBe("2026-12-03");
+        expect(result).toMatchObject({ dueDate: "", plan: "tomorrow" });
         expect(result.priority).toBe("critical");
         expect(result.categoryHint).toBe("trabalho");
         expect(result.title).toBe("Reunião com cliente");
@@ -36,28 +36,28 @@ describe("parseQuickText", () => {
 
     it("algum dia deixa sem data, mesmo com outra palavra de prazo", () => {
         expect(parseQuickText("ler livro algum dia amanhã", today).dueDate).toBe("");
-        expect(parseQuickText("ler livro algum dia hoje", today).planToday).toBe(false);
+        expect(parseQuickText("ler livro algum dia hoje", today).plan).toBe("");
     });
 
-    it("hoje é intenção para o plano, sem prazo; amanhã é prazo", () => {
+    it("hoje e amanhã são intenção para o plano, sem prazo; amanhã vence hoje", () => {
         const result = parseQuickText("ligar para o banco hoje", today);
 
-        expect(result).toMatchObject({ dueDate: "", planToday: true, title: "Ligar para o banco" });
+        expect(result).toMatchObject({ dueDate: "", plan: "today", title: "Ligar para o banco" });
         expect(parseQuickText("ligar hoje ou amanhã", today)).toMatchObject({
-            dueDate: "2026-12-03",
-            planToday: false,
+            dueDate: "",
+            plan: "tomorrow",
         });
     });
 
-    it("amanhã vira o mês e o ano", () => {
-        expect(parseQuickText("ligar amanhã", "2026-12-31").dueDate).toBe("2027-01-01");
+    it("o dia seguinte vira o mês e o ano", () => {
+        expect(shiftDateKey("2026-12-31", 1)).toBe("2027-01-01");
     });
 
     it("não confunde pedaço de palavra com palavra-chave", () => {
         expect(parseQuickText("Festa sexta-feira", today).dueDate).toBe("");
         const result = parseQuickText("Sextante e hojerizado", today);
 
-        expect(result).toMatchObject({ dueDate: "", planToday: false });
+        expect(result).toMatchObject({ dueDate: "", plan: "" });
         expect(result.title).toBe("Sextante e hojerizado");
     });
 

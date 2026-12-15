@@ -6,8 +6,8 @@ import type { ClipboardEvent, FormEvent, KeyboardEvent } from "react";
 import { ChipSelect } from "@/components/ui/chip-select";
 import {
     parseQuickText,
-    shiftDateKey,
     type CategoryHint,
+    type PlanDay,
 } from "@/features/tasks/quick-parse";
 import {
     priorityOptions,
@@ -65,30 +65,22 @@ export function NewTaskForm({ categories, onSubmit, pending }: NewTaskFormProps)
     const [text, setText] = useState("");
     // A escolha manual vence a leitura do texto, mesmo se o texto mudar depois.
     const [dueOverride, setDueOverride] = useState<string | null>(null);
-    const [planTodayOverride, setPlanTodayOverride] = useState<boolean | null>(null);
+    const [planOverride, setPlanOverride] = useState<PlanDay | null>(null);
     const [pickDate, setPickDate] = useState(false);
     const [priorityOverride, setPriorityOverride] = useState<TaskPriority | null>(null);
     const [categoryOverride, setCategoryOverride] = useState<string | null>(null);
     const [showMore, setShowMore] = useState(false);
     const [steps, setSteps] = useState<Step[]>([]);
 
-    const today = getTodayDateKey();
-    const tomorrow = shiftDateKey(today, 1);
-    const parsed = parseQuickText(text, today);
+    const parsed = parseQuickText(text, getTodayDateKey());
     const dueDate = dueOverride ?? parsed.dueDate;
-    const planToday = planTodayOverride ?? parsed.planToday;
+    const plan = planOverride ?? parsed.plan;
     const priority = priorityOverride ?? parsed.priority;
     const categoryId = categoryOverride ?? resolveCategoryId(categories, parsed.categoryHint);
 
     const dueChoice: DueChoice = pickDate
         ? "custom"
-        : planToday
-          ? "today"
-          : dueDate === tomorrow
-            ? "tomorrow"
-            : dueDate === ""
-              ? "none"
-              : "custom";
+        : plan || (dueDate === "" ? "none" : "custom");
 
     useEffect(() => {
         if (categories && submitWhenLoadedRef.current) {
@@ -116,7 +108,7 @@ export function NewTaskForm({ categories, onSubmit, pending }: NewTaskFormProps)
 
     function chooseDue(choice: DueChoice) {
         setPickDate(choice === "custom");
-        setPlanTodayOverride(choice === "today");
+        setPlanOverride(choice === "today" || choice === "tomorrow" ? choice : "");
 
         if (choice === "custom") {
             requestAnimationFrame(() => {
@@ -129,8 +121,8 @@ export function NewTaskForm({ categories, onSubmit, pending }: NewTaskFormProps)
             return;
         }
 
-        // Hoje é intenção: vai para o Plano do dia, sem prazo.
-        setDueOverride(choice === "tomorrow" ? tomorrow : "");
+        // Hoje e Amanhã são intenção: vão para o Plano do dia, sem prazo.
+        setDueOverride("");
     }
 
     function insertSteps(afterIndex: number, titles: string[]) {
@@ -195,7 +187,7 @@ export function NewTaskForm({ categories, onSubmit, pending }: NewTaskFormProps)
             <input name="categoryId" type="hidden" value={categoryId} />
             <input name="priority" type="hidden" value={priority} />
             <input name="dueDate" type="hidden" value={dueDate} />
-            {planToday ? <input name="planToday" type="hidden" value="1" /> : null}
+            <input name="plan" type="hidden" value={plan} />
             <input name="status" type="hidden" value="todo" />
 
             <label className="sr-only" htmlFor="new-task-text">
@@ -225,7 +217,7 @@ export function NewTaskForm({ categories, onSubmit, pending }: NewTaskFormProps)
                     onChange={chooseDue}
                     options={[
                         { label: "Hoje", value: "today" },
-                        { label: "Prazo amanhã", value: "tomorrow" },
+                        { label: "Amanhã", value: "tomorrow" },
                         { label: "Sem pressa", value: "none" },
                         { label: "Tem prazo…", value: "custom" },
                     ]}

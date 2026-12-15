@@ -40,7 +40,7 @@ test.describe("captura rápida", () => {
     const dialog = newTaskDialog(page);
     await dialog.getByLabel("Título").fill("Enviar relatório amanhã");
 
-    await expect(dialog.getByRole("button", { name: "Quando: Prazo amanhã" })).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "Quando: Amanhã" })).toBeVisible();
     await expect(dialog).toContainText("Fica como “Enviar relatório”");
   });
 

@@ -46,7 +46,7 @@ Opcionalmente seleciona cliente e projeto/POC
 ↓
 Define prioridade
 ↓
-Escolhe "Quando": Hoje · Prazo amanhã · Sem pressa (padrão) · Tem prazo… (ver fluxo 15)
+Escolhe "Quando": Hoje · Amanhã · Sem pressa (padrão) · Tem prazo… (ver fluxo 15)
 ↓
 Define estimativa de tempo
 ↓
@@ -71,7 +71,7 @@ O aviso segue a identidade do app: cartão creme com borda de folha, mascote com
 - categoria;
 - prioridade.
 
-O prazo é opcional e o padrão é **Sem pressa** (ver fluxo "Sem pressa"). **Hoje** não é prazo: a tarefa começa hoje, sem data de entrega, e entra direto no fim do Plano do dia (fluxo 15).
+O prazo é opcional e o padrão é **Sem pressa** (ver fluxo "Sem pressa"). **Hoje** e **Amanhã** não são prazo: a tarefa começa no dia, sem data de entrega, e entra direto no fim do Plano daquele dia (fluxo 15).
 
 ### Campos recomendados
 
@@ -91,7 +91,7 @@ Digita: “Revisar proposta da POC da empresa X até sexta”
 Sistema interpreta por regras
 ↓
 Sistema sugere título, categoria, prazo, prioridade e checklist
-(sem palavra de data, fica em Sem pressa; “hoje” põe no Plano do dia sem prazo; “amanhã” e “sexta” viram prazo; “algum dia”, “sem pressa” ou “sem data” vencem as outras)
+(sem palavra de data, fica em Sem pressa; “hoje” e “amanhã” põem no Plano do dia sem prazo; “sexta” vira prazo; “algum dia”, “sem pressa” ou “sem data” vencem as outras)
 ↓
 Usuário revisa
 ↓
@@ -414,7 +414,7 @@ O campo prazo guarda duas coisas diferentes: o **prazo de verdade** ("tem que es
 
 Separar duas perguntas:
 
-- **Quando quero fazer?** (intenção) Hoje ou sem pressa. Não cobra, não atrasa. Para "algum dia" ou "mais para frente", basta Sem pressa.
+- **Quando quero fazer?** (intenção) Hoje, amanhã ou sem pressa. Não cobra, não atrasa. Para "algum dia" ou "mais para frente", basta Sem pressa.
 - **Até quando tem que estar pronto?** (prazo) Opcional e explícito. Só ele pode ficar atrasado.
 
 ### Criar tarefa
@@ -425,17 +425,17 @@ Usuário cria uma tarefa
 Escolhe "Quando?": Hoje · Amanhã · Sem pressa (padrão) · Tem prazo…
 ↓
 Hoje: entra direto no Plano do dia de hoje, sem prazo
-Amanhã: atalho para prazo amanhã; segue as regras de prazo
+Amanhã: entra no Plano do dia de amanhã, sem prazo (hoje fica em "Próximas tarefas")
 Sem pressa: vai para Sem pressa, sem data
 Tem prazo…: abre a data; segue as regras de prazo de hoje (sugestão no dia, "Ficou de antes" se passar)
 ```
 
 - **Padrão:** Sem pressa. Quem precisa de data pede uma; nada ganha prazo sem querer.
-- **Captura rápida:** "hoje" no texto vira intenção; "amanhã", "até sexta", "prazo dia 20" viram prazo.
+- **Captura rápida:** "hoje" e "amanhã" no texto viram intenção; "sexta" vira prazo.
 
 ### Intenção não cumprida
 
-- Uma tarefa marcada para Hoje que não foi feita volta no dia seguinte como sugestão, com a etiqueta "Estava no plano" (como já acontece no fluxo 14), até a pessoa decidir.
+- Uma tarefa marcada para Hoje (ou Amanhã) que não foi feita no dia volta no dia seguinte como sugestão, com a etiqueta "Estava no plano" (como já acontece no fluxo 14), até a pessoa decidir.
 - Recusada ("Hoje não" ou "Tirar do plano"), volta para Sem pressa sem etiqueta de atraso, sem culpa: sem prazo, recusar apaga o início (`PUT /day-plan/{dia}/tasks/{id}` com `in_plan=false`).
 - Nunca vira "Ficou de antes": isso fica só para prazo de verdade.
 
@@ -453,4 +453,4 @@ Tem prazo…: abre a data; segue as regras de prazo de hoje (sugestão no dia, "
 
 - **Tarefas antigas:** não dá para saber quais prazos atuais são reais e quais foram o padrão do formulário. Até a revisão existir, elas continuam com o comportamento atual.
 - **"Próximas tarefas" na tela Hoje:** manter ou deixar só no Calendário e na Linha do tempo.
-- **Dados:** sem coluna nova. Hoje = `start_date` hoje, `due_date` vazio e a tarefa no plano (`plan_date`/`plan_position`), gravados ao criar. Início sem prazo já era "trazida para um dia" (fluxo 13): nunca vira "Ficou de antes".
+- **Dados:** sem coluna nova. Hoje (ou Amanhã) = `start_date` no dia, `due_date` vazio e a tarefa no plano daquele dia (`plan_date`/`plan_position`), gravados ao criar. Início sem prazo já era "trazida para um dia" (fluxo 13): nunca vira "Ficou de antes".
