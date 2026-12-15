@@ -6,10 +6,11 @@ import { parseQuickText } from "@/features/tasks/quick-parse";
 const today = "2026-12-02";
 
 describe("parseQuickText", () => {
-    it("começa com prazo hoje, prioridade média e sem dica de categoria", () => {
+    it("começa sem prazo (Sem pressa), prioridade média e sem dica de categoria", () => {
         expect(parseQuickText("comprar pão", today)).toEqual({
             title: "Comprar pão",
-            dueDate: "2026-12-02",
+            dueDate: "",
+            planToday: false,
             priority: "medium",
             categoryHint: "",
             matched: [],
@@ -35,6 +36,17 @@ describe("parseQuickText", () => {
 
     it("algum dia deixa sem data, mesmo com outra palavra de prazo", () => {
         expect(parseQuickText("ler livro algum dia amanhã", today).dueDate).toBe("");
+        expect(parseQuickText("ler livro algum dia hoje", today).planToday).toBe(false);
+    });
+
+    it("hoje é intenção para o plano, sem prazo; amanhã é prazo", () => {
+        const result = parseQuickText("ligar para o banco hoje", today);
+
+        expect(result).toMatchObject({ dueDate: "", planToday: true, title: "Ligar para o banco" });
+        expect(parseQuickText("ligar hoje ou amanhã", today)).toMatchObject({
+            dueDate: "2026-12-03",
+            planToday: false,
+        });
     });
 
     it("amanhã vira o mês e o ano", () => {
@@ -42,10 +54,10 @@ describe("parseQuickText", () => {
     });
 
     it("não confunde pedaço de palavra com palavra-chave", () => {
-        expect(parseQuickText("Festa sexta-feira", today).dueDate).toBe("2026-12-02");
+        expect(parseQuickText("Festa sexta-feira", today).dueDate).toBe("");
         const result = parseQuickText("Sextante e hojerizado", today);
 
-        expect(result.dueDate).toBe("2026-12-02");
+        expect(result).toMatchObject({ dueDate: "", planToday: false });
         expect(result.title).toBe("Sextante e hojerizado");
     });
 

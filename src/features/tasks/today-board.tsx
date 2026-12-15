@@ -447,7 +447,13 @@ function applyPlanChange(
     }
 
     if (!change.inPlan) {
-      return { ...task, planDate: todayDate, planPosition: null };
+      return {
+        ...task,
+        planDate: todayDate,
+        planPosition: null,
+        // Sem prazo, recusar devolve para Sem pressa.
+        startDate: task.dueDate === null ? null : task.startDate,
+      };
     }
 
     return isInDayPlan(task, todayDate)

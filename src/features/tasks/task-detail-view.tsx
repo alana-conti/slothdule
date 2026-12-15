@@ -377,7 +377,9 @@ export function TaskDetailView({
                                       ? ` às ${task.dueTime.slice(0, 5)}`
                                       : ""
                               }`
-                            : "Sem pressa"}
+                            : task.startDate
+                              ? "Sem prazo"
+                              : "Sem pressa"}
                     </span>
                     {fields.startDate || editingStart ? (
                         <label className={`${chipClasses} gap-1`}>

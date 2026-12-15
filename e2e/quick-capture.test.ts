@@ -18,18 +18,21 @@ test.describe("captura rápida", () => {
     // Com o prefixo [e2e], a limpeza do fim da suíte apaga a tarefa criada.
     await dialog
       .getByLabel("Título")
-      .fill(`${E2E_TITLE_PREFIX} Revisar proposta da POC urgente ${id}`);
+      .fill(`${E2E_TITLE_PREFIX} Revisar proposta da POC urgente hoje ${id}`);
 
     const cleanTitle = `${E2E_TITLE_PREFIX} Revisar proposta da POC ${id}`;
     await expect(dialog.getByRole("button", { name: "Prioridade: Alta" })).toBeVisible();
-    await expect(dialog.getByRole("button", { name: "Prazo: Hoje" })).toBeVisible();
+    // "hoje" é intenção: entra direto no Plano do dia, sem prazo.
+    await expect(dialog.getByRole("button", { name: "Quando: Hoje" })).toBeVisible();
     await expect(dialog).toContainText(`Fica como “${cleanTitle}”`);
 
     await dialog.getByRole("button", { name: "Criar tarefa" }).click();
 
     await expect(statusToast(page, "Tarefa criada")).toBeVisible();
     await expect(
-      page.getByRole("heading", { name: cleanTitle, exact: true }),
+      page
+        .getByRole("list", { name: "Plano do dia, em ordem" })
+        .getByRole("heading", { name: cleanTitle, exact: true }),
     ).toBeVisible();
   });
 
@@ -37,7 +40,7 @@ test.describe("captura rápida", () => {
     const dialog = newTaskDialog(page);
     await dialog.getByLabel("Título").fill("Enviar relatório amanhã");
 
-    await expect(dialog.getByRole("button", { name: "Prazo: Amanhã" })).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "Quando: Prazo amanhã" })).toBeVisible();
     await expect(dialog).toContainText("Fica como “Enviar relatório”");
   });
 

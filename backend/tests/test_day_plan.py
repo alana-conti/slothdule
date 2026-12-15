@@ -45,6 +45,17 @@ def test_decline_marks_the_day_without_position(user_client):
     assert (r.json()["plan_date"], r.json()["plan_position"]) == (DAY, None)
 
 
+def test_decline_without_due_date_goes_back_to_sem_pressa(user_client):
+    intent = make_task(user_client, due_date=None, start_date=DAY)["id"]
+    dated = make_task(user_client, due_date=DAY, start_date=DAY)["id"]
+    for task_id in (intent, dated):
+        _decide(user_client, task_id, True)
+
+    assert _decide(user_client, intent, False).json()["start_date"] is None
+    # Com prazo, o início fica como estava.
+    assert _decide(user_client, dated, False).json()["start_date"] == DAY
+
+
 def test_plan_of_another_day_starts_again(user_client):
     a, b = make_task(user_client)["id"], make_task(user_client)["id"]
     _decide(user_client, a, True)

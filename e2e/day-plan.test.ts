@@ -1,6 +1,13 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { createTaskByForm, taskCard, todayKey, uniqueTitle } from "./fixtures";
+import {
+  createTaskByForm,
+  fillNewTask,
+  newTaskDialog,
+  taskCard,
+  todayKey,
+  uniqueTitle,
+} from "./fixtures";
 
 /**
  * Faz a ação e espera a resposta dela. As actions vão numa fila: recarregar
@@ -56,6 +63,35 @@ test.describe("plano do dia", () => {
     await card.getByRole("button", { name: "Mostrar detalhes" }).click();
     await card.getByRole("button", { name: "Tirar do plano" }).click();
     await expect(outside).toContainText(declined);
+  });
+
+  test("criada para Hoje entra direto no plano, sem prazo; tirar do plano devolve para Sem pressa", async ({
+    page,
+  }) => {
+    const title = uniqueTitle("Intencao do dia");
+    await page.goto("/today");
+    await page.waitForLoadState("networkidle");
+    await page.getByRole("button", { name: "Nova tarefa" }).click();
+    const dialog = newTaskDialog(page);
+    await fillNewTask(dialog, { title, today: true });
+    await dialog.getByRole("button", { name: "Criar tarefa" }).click();
+
+    const plan = page.getByRole("list", { name: "Plano do dia, em ordem" });
+    await expect(plan).toContainText(title);
+    const card = taskCard(page, title);
+    // Intenção não é prazo: nada de "Adiantada" nem data de entrega.
+    await expect(card).not.toContainText("Adiantada");
+    await expect(card.getByRole("button", { name: "Alterar prazo" })).toHaveText("Sem prazo");
+
+    await card.getByRole("button", { name: "Mostrar detalhes" }).click();
+    await untilSaved(page, () =>
+      card.getByRole("button", { name: "Tirar do plano" }).click(),
+    );
+    // Sai do Hoje na hora, sem passar por "Também para hoje".
+    await expect(taskCard(page, title)).toHaveCount(0);
+
+    await page.goto("/later");
+    await expect(taskCard(page, title)).toBeVisible();
   });
 
   test("aceitar, recusar e aceitar todas movem a tarefa na hora; se a API falhar, volta", async ({

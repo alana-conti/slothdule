@@ -46,7 +46,7 @@ Opcionalmente seleciona cliente e projeto/POC
 ↓
 Define prioridade
 ↓
-Define data de início e prazo
+Escolhe "Quando": Hoje · Prazo amanhã · Sem pressa (padrão) · Tem prazo… (ver fluxo 15)
 ↓
 Define estimativa de tempo
 ↓
@@ -71,7 +71,7 @@ O aviso segue a identidade do app: cartão creme com borda de folha, mascote com
 - categoria;
 - prioridade.
 
-O prazo é opcional: deixar em branco guarda a tarefa em **Sem pressa** (ver fluxo "Sem pressa").
+O prazo é opcional e o padrão é **Sem pressa** (ver fluxo "Sem pressa"). **Hoje** não é prazo: a tarefa começa hoje, sem data de entrega, e entra direto no fim do Plano do dia (fluxo 15).
 
 ### Campos recomendados
 
@@ -91,7 +91,7 @@ Digita: “Revisar proposta da POC da empresa X até sexta”
 Sistema interpreta por regras
 ↓
 Sistema sugere título, categoria, prazo, prioridade e checklist
-(“algum dia”, “sem pressa” ou “sem data” deixam o prazo em branco)
+(sem palavra de data, fica em Sem pressa; “hoje” põe no Plano do dia sem prazo; “amanhã” e “sexta” viram prazo; “algum dia”, “sem pressa” ou “sem data” vencem as outras)
 ↓
 Usuário revisa
 ↓
@@ -364,7 +364,7 @@ Ao fim da pausa: o próximo foco fica pronto, esperando a pessoa voltar
 ## 13. Fluxo: Sem pressa (tarefas sem data)
 
 ```text
-Usuário cria uma tarefa e deixa o prazo em branco
+Usuário cria uma tarefa sem escolher data (Sem pressa é o padrão)
 ↓
 A tarefa vai para "Sem pressa" (menu Seu dia; no celular, em Mais)
 ↓
@@ -375,7 +375,7 @@ Quando chegar a hora, o usuário dá uma data pelo selo "Sem pressa" na linha
 
 - **Nome:** "Sem pressa", não "backlog". É o lugar do que vai acontecer um dia, sem cobrança. Rota `/later`.
 - **Dado:** `due_date` vazio. Sem data e sem data de início = Sem pressa (`someday` em `groupTasksForToday`). Com data de início e sem prazo, a tarefa entra em Hoje a partir desse dia e fica até ser concluída, sem nunca virar "Ficou de antes".
-- **Ida e volta:** o selo de prazo da linha mostra "Sem pressa". No editor de prazo, o botão **Sem pressa** tira a data de uma tarefa que já tinha.
+- **Ida e volta:** o selo de prazo da linha mostra "Sem pressa" (ou "Sem prazo", quando a tarefa tem início e já é de um dia). No editor de prazo, o botão **Sem pressa** tira a data de uma tarefa que já tinha.
 - **Ordem:** da mais antiga para a mais nova.
 - **Folhinhas:** sem prazo não há bônus de "antes do prazo"; o ganho por prioridade continua igual.
 - **Adiantar:** tarefas de Sem pressa também podem chegar como a antecipação do dia no Plano do dia (fluxo 14).
@@ -387,7 +387,7 @@ Usuário abre a tela Hoje no começo do dia
 ↓
 O Plano do dia (logo depois da Rotina de hoje) mostra as sugestões: tudo que tem prazo hoje ou ficou de antes, mais uma antecipação em dourado
 ↓
-"Aceitar" põe no fim do plano; "Hoje não" deixa a tarefa com o prazo de hoje em "Também para hoje"
+"Aceitar" põe no fim do plano; "Hoje não" deixa a tarefa com prazo em "Também para hoje" e devolve a sem prazo para Sem pressa
 ↓
 Usuário arrasta as tarefas para ordenar o plano; a tela segue essa ordem o dia todo
 ```
@@ -395,7 +395,7 @@ Usuário arrasta as tarefas para ordenar o plano; a tela segue essa ordem o dia 
 - **Ordem da tela:** cabeçalho → resumo → Rotina de hoje → **Plano do dia** (Em foco agora, o plano em ordem, as sugestões e Concluídas hoje) → **Também para hoje** (só aparece se tiver algo) → Próximas tarefas.
 - **Sugestões:** para não lotar a lista, só viram sugestão as atrasadas, as com prazo hoje e as que estavam no plano de um dia anterior. O resto que é de hoje (tarefa longa com início já passado e prazo mais à frente, ou sem prazo com início passado) vai direto para "Também para hoje". Sem decisão hoje, uma sugestão aparece só ali, não duplicada abaixo. O que estava no plano de um dia anterior e não foi feito volta como sugestão, com a etiqueta "Estava no plano". Com mais de uma sugestão, **Aceitar todas** põe todas no fim do plano. Dá para concluir ou iniciar uma sugestão direto na linha.
 - **Antecipação do dia (verde com dourado):** sempre uma por dia, sem olhar a carga nem a estimativa (quase ninguém preenche a duração). Vem primeiro nas sugestões, com borda e etiqueta douradas ("🍃 Adiantar") e o motivo em uma frase ("Vence terça. Começar hoje deixa a semana mais leve." ou "Em Sem pressa há 3 semanas. Hoje pode ser o dia."). Escolha (`pickHeadStart` em `src/features/tasks/today.ts`): só tarefas "a fazer", fora de hoje, não criadas hoje, com prazo nos próximos 14 dias ou em Sem pressa. Entre elas, um sorteio com peso, para variar de um dia para o outro: prazo amanhã pesa 2, no fim da janela 1,5, Sem pressa 1. O sorteio depende só do dia e da tarefa, então vale o dia todo (recarregar não troca a sugestão). Aceita, entra no plano com a etiqueta "Adiantada" sem mudar as datas da tarefa. Recusada, descansa 3 dias. Depois de aceitar ou recusar uma, não vem outra no mesmo dia.
-- **Também para hoje:** o que é de hoje e está fora do plano: as recusadas e as que não viram sugestão. Cada linha tem **Pôr no plano**. Nos detalhes de uma tarefa do plano, **Tirar do plano** a manda para cá.
+- **Também para hoje:** o que é de hoje e está fora do plano: as recusadas e as que não viram sugestão. Cada linha tem **Pôr no plano**. Nos detalhes de uma tarefa do plano, **Tirar do plano** a manda para cá. Sem prazo, recusar ou tirar do plano apaga o início e a devolve para Sem pressa (fluxo 15).
 - **Ordenar:** arrastando o próprio card. No mouse, o arrasto começa depois de um pequeno movimento (clicar continua abrindo, editando e marcando); no toque, segurando um instante (deslizar continua rolando a página). Campos de texto e seletores não iniciam arrasto. Pelo teclado, cada tarefa do plano tem um botão "Mover com as setas ↑ ↓" que só aparece ao receber o foco (Tab): cada seta para cima ou para baixo já move a tarefa uma posição e salva, com o foco seguindo a tarefa e aviso em português para leitor de tela. Sem número nem alça visível na linha. Biblioteca: `@dnd-kit` (a primeira dependência além de Next e React; o arrastar nativo do navegador não funciona com toque no Android e não tem teclado).
 - **O dia vira às 4h:** a madrugada ainda conta como o dia anterior, para o plano e para a tela Hoje (`getTodayDateKey`).
 - **Dados:** `tasks.plan_date` (último dia em que a pessoa decidiu sobre a tarefa) e `tasks.plan_position` (ordem no plano; vazia = recusada naquele dia). Decisão de outro dia não vale hoje, então o plano de ontem não precisa de limpeza. API: `PUT /day-plan/{dia}/tasks/{id}` (`in_plan`: aceitar põe no fim; recusar tira) e `PUT /day-plan/{dia}` (estas tarefas, nesta ordem; não tira nenhuma, para quem está em andamento não sair do plano ao reordenar).
@@ -404,7 +404,7 @@ Usuário arrasta as tarefas para ordenar o plano; a tela segue essa ordem o dia 
 
 ## 15. Proposta: prazo e intenção (ainda não implementada)
 
-> Status: proposta aprovada em conceito (dez/2026). Nada disto está no código ainda; os fluxos 2, 9, 13 e 14 descrevem o comportamento atual.
+> Status: criação, Intenção não cumprida e Tela Hoje implementados (dez/2026); "Depois" ainda não.
 
 ### O problema
 
@@ -435,8 +435,8 @@ Tem prazo…: abre a data; segue as regras de prazo de hoje (sugestão no dia, "
 
 ### Intenção não cumprida
 
-- Uma tarefa marcada para Hoje que não foi feita volta **uma vez** no dia seguinte como sugestão, com a etiqueta "Estava no plano" (como já acontece no fluxo 14).
-- Recusada ("Hoje não"), volta para Sem pressa sem etiqueta de atraso, sem culpa.
+- Uma tarefa marcada para Hoje que não foi feita volta no dia seguinte como sugestão, com a etiqueta "Estava no plano" (como já acontece no fluxo 14), até a pessoa decidir.
+- Recusada ("Hoje não" ou "Tirar do plano"), volta para Sem pressa sem etiqueta de atraso, sem culpa: sem prazo, recusar apaga o início (`PUT /day-plan/{dia}/tasks/{id}` com `in_plan=false`).
 - Nunca vira "Ficou de antes": isso fica só para prazo de verdade.
 
 ### Tela Hoje
@@ -453,4 +453,4 @@ Tem prazo…: abre a data; segue as regras de prazo de hoje (sugestão no dia, "
 
 - **Tarefas antigas:** não dá para saber quais prazos atuais são reais e quais foram o padrão do formulário. Até a revisão existir, elas continuam com o comportamento atual.
 - **"Próximas tarefas" na tela Hoje:** manter ou deixar só no Calendário e na Linha do tempo.
-- **Dados:** a intenção cabe em `plan_date`/`plan_position` (já existentes) e o prazo em `due_date`.
+- **Dados:** sem coluna nova. Hoje = `start_date` hoje, `due_date` vazio e a tarefa no plano (`plan_date`/`plan_position`), gravados ao criar. Início sem prazo já era "trazida para um dia" (fluxo 13): nunca vira "Ficou de antes".

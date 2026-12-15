@@ -20,9 +20,10 @@ test.describe("sem pressa", () => {
     await page.getByRole("button", { name: "Nova tarefa" }).click();
     const dialog = newTaskDialog(page);
     await fillNewTask(dialog, { title });
-    // Sem data = Sem pressa.
-    await dialog.getByRole("button", { name: /^Prazo:/ }).click();
-    await dialog.getByRole("option", { name: "Sem data" }).click();
+    // Sem pressa é o padrão: prazo só quando a pessoa pede.
+    await expect(
+      dialog.getByRole("button", { name: "Quando: Sem pressa" }),
+    ).toBeVisible();
     await dialog.getByRole("button", { name: "Criar tarefa" }).click();
 
     await expectToast(page, "Tarefa criada");
@@ -62,7 +63,7 @@ test.describe("sem pressa", () => {
     await dialog.getByLabel("Título").fill("Estudar embeddings algum dia");
 
     await expect(
-      dialog.getByRole("button", { name: "Prazo: Sem data" }),
+      dialog.getByRole("button", { name: "Quando: Sem pressa" }),
     ).toBeVisible();
     await expect(dialog).toContainText("Fica como “Estudar embeddings”");
   });

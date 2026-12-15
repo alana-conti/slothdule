@@ -38,10 +38,13 @@ export function newTaskDialog(page: Page) {
   return page.getByRole("dialog", { name: "Nova tarefa" });
 }
 
-/** Preenche a nova tarefa: título, categoria E2E e, se vier, um prazo exato. */
+/**
+ * Preenche a nova tarefa: título, categoria E2E e, se vier, um prazo exato ou
+ * "Hoje" (direto no plano, sem prazo). Sem nenhum dos dois, fica em Sem pressa.
+ */
 export async function fillNewTask(
   dialog: Locator,
-  options: { title: string; dueDate?: string },
+  options: { title: string; dueDate?: string; today?: boolean },
 ) {
   await dialog.getByLabel("Título").fill(options.title);
   await dialog.getByRole("button", { name: /^Categoria:/ }).click();
@@ -49,9 +52,14 @@ export async function fillNewTask(
     .getByRole("option", { name: E2E_CATEGORY_NAME, exact: true })
     .click();
 
+  if (options.today) {
+    await dialog.getByRole("button", { name: /^Quando:/ }).click();
+    await dialog.getByRole("option", { name: "Hoje" }).click();
+  }
+
   if (options.dueDate !== undefined) {
-    await dialog.getByRole("button", { name: /^Prazo:/ }).click();
-    await dialog.getByRole("option", { name: "Outra data" }).click();
+    await dialog.getByRole("button", { name: /^Quando:/ }).click();
+    await dialog.getByRole("option", { name: "Tem prazo…" }).click();
     await dialog.getByLabel("Data do prazo").fill(options.dueDate);
   }
 }
@@ -125,7 +133,7 @@ export async function createWithSteps(
   await page.waitForLoadState("networkidle");
   await page.getByRole("button", { name: "Nova tarefa" }).click();
   const dialog = newTaskDialog(page);
-  await fillNewTask(dialog, { title });
+  await fillNewTask(dialog, { title, dueDate: todayKey() });
   await dialog.getByLabel("Observações").fill(note);
 
   await dialog.getByRole("button", { name: "Adicionar um passo" }).click();

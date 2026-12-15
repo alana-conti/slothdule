@@ -562,7 +562,10 @@ export function TaskRow({
                         >
                             {fields.dueDate
                                 ? `Prazo ${formatDate(fields.dueDate)}`
-                                : "Sem pressa"}
+                                : // Com início, já é de um dia: não está em Sem pressa.
+                                  fields.startDate
+                                  ? "Sem prazo"
+                                  : "Sem pressa"}
                             {fields.dueDate && fields.dueTime
                                 ? ` às ${fields.dueTime.slice(0, 5)}`
                                 : ""}

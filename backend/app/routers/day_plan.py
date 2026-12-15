@@ -57,7 +57,11 @@ def decide_task(
     db: Session = Depends(get_db),
     user: models.User = Depends(get_current_user),
 ):
-    """Põe a tarefa no fim do plano do dia, ou a recusa ("Hoje não")."""
+    """Põe a tarefa no fim do plano do dia, ou a recusa ("Hoje não").
+
+    Recusar uma tarefa sem prazo também apaga o início: ela volta para Sem pressa
+    (docs/02-user-flows.md, fluxo 15).
+    """
     task = require_owned_task(db, user.id, task_id)
     already_in = task.plan_date == plan_date and task.plan_position is not None
     if payload.in_plan and not already_in:
@@ -69,6 +73,9 @@ def decide_task(
         task.plan_position = 0 if last is None else last + 1
     elif not payload.in_plan:
         task.plan_position = None
+        # Sem prazo, o início é só intenção: recusada, volta para Sem pressa.
+        if task.due_date is None:
+            task.start_date = None
     task.plan_date = plan_date
     db.commit()
     db.refresh(task)
