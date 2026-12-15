@@ -401,3 +401,56 @@ Usuário arrasta as tarefas para ordenar o plano; a tela segue essa ordem o dia 
 - **Dados:** `tasks.plan_date` (último dia em que a pessoa decidiu sobre a tarefa) e `tasks.plan_position` (ordem no plano; vazia = recusada naquele dia). Decisão de outro dia não vale hoje, então o plano de ontem não precisa de limpeza. API: `PUT /day-plan/{dia}/tasks/{id}` (`in_plan`: aceitar põe no fim; recusar tira) e `PUT /day-plan/{dia}` (estas tarefas, nesta ordem; não tira nenhuma, para quem está em andamento não sair do plano ao reordenar).
 - **Fora por enquanto:** sugerir outra antecipação depois de responder a do dia; trazer só um pedaço (25 min) de uma tarefa grande.
 
+
+## 15. Proposta: prazo e intenção (ainda não implementada)
+
+> Status: proposta aprovada em conceito (dez/2026). Nada disto está no código ainda; os fluxos 2, 9, 13 e 14 descrevem o comportamento atual.
+
+### O problema
+
+O campo prazo guarda duas coisas diferentes: o **prazo de verdade** ("tem que estar pronto até sexta", perder a data tem consequência, é raro) e a **intenção** ("quero fazer hoje", "quero fazer um dia", é quase tudo). Como a nova tarefa abre com prazo hoje, toda captura vira compromisso com data; o que não é feito vira "Ficou de antes" e volta como sugestão no Plano do dia todo dia. A tela Hoje lota com tarefas que nunca tiveram prazo real, e tarefas sem data ficam escondidas em Sem pressa.
+
+### O modelo
+
+Separar duas perguntas:
+
+- **Quando quero fazer?** (intenção) Hoje ou sem pressa. Não cobra, não atrasa. Para "algum dia" ou "mais para frente", basta Sem pressa.
+- **Até quando tem que estar pronto?** (prazo) Opcional e explícito. Só ele pode ficar atrasado.
+
+### Criar tarefa
+
+```text
+Usuário cria uma tarefa
+↓
+Escolhe "Quando?": Hoje · Amanhã · Sem pressa (padrão) · Tem prazo…
+↓
+Hoje: entra direto no Plano do dia de hoje, sem prazo
+Amanhã: atalho para prazo amanhã; segue as regras de prazo
+Sem pressa: vai para Sem pressa, sem data
+Tem prazo…: abre a data; segue as regras de prazo de hoje (sugestão no dia, "Ficou de antes" se passar)
+```
+
+- **Padrão:** Sem pressa. Quem precisa de data pede uma; nada ganha prazo sem querer.
+- **Captura rápida:** "hoje" no texto vira intenção; "amanhã", "até sexta", "prazo dia 20" viram prazo.
+
+### Intenção não cumprida
+
+- Uma tarefa marcada para Hoje que não foi feita volta **uma vez** no dia seguinte como sugestão, com a etiqueta "Estava no plano" (como já acontece no fluxo 14).
+- Recusada ("Hoje não"), volta para Sem pressa sem etiqueta de atraso, sem culpa.
+- Nunca vira "Ficou de antes": isso fica só para prazo de verdade.
+
+### Tela Hoje
+
+- Hoje mostra o **plano**, não o inventário: Em foco agora, o plano em ordem e poucas sugestões (prazos de hoje, prazos vencidos, o que estava no plano de ontem e a antecipação do dia).
+- Sem pressa continua fora de Hoje; chega por "Hoje" na criação ou pela antecipação do dia.
+
+### Depois (fora desta etapa)
+
+- **Revisão do acumulado:** em vez de listar tudo que ficou de antes, uma linha "N coisas ficaram de antes. Quer dar uma olhada?" abre uma revisão de uma tarefa por vez com Hoje · Nova data · Sem pressa · Arquivar. Também serve para Sem pressa parado há muito tempo ("ainda faz sentido?").
+- **Objetivos de longo prazo:** cadastrar objetivos grandes e convidar a pessoa a avançar neles aos poucos. Encaixa neste modelo: o objetivo é uma intenção sem cobrança, e cada passo pequeno chega ao Plano do dia como intenção de hoje (por exemplo, pela antecipação do dia), não como prazo.
+
+### Em aberto
+
+- **Tarefas antigas:** não dá para saber quais prazos atuais são reais e quais foram o padrão do formulário. Até a revisão existir, elas continuam com o comportamento atual.
+- **"Próximas tarefas" na tela Hoje:** manter ou deixar só no Calendário e na Linha do tempo.
+- **Dados:** a intenção cabe em `plan_date`/`plan_position` (já existentes) e o prazo em `due_date`.
