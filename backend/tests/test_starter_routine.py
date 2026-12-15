@@ -1,8 +1,8 @@
-"""Rotina inicial "Organizar meu dia" (docs/11-rotina-e-habitos.md, 3.10)."""
+"""Rotina inicial "Começar o dia" (docs/11-rotina-e-habitos.md, 3.10)."""
 
 from .helpers import unique
 
-NAME = "Organizar meu dia"
+NAME = "Começar o dia"
 
 
 def _signup_and_login(client, email: str) -> None:
@@ -20,7 +20,7 @@ def test_new_account_gets_the_starter_routine(client):
     habits = client.get("/habits").json()
     assert len(habits) == 1
     habit = habits[0]
-    assert habit["title"] == "Montar o Plano do dia"
+    assert habit["title"] == "Organizar meu dia"
     assert habit["weekdays"] == [1, 2, 3, 4, 5]
     assert habit["period"] == "morning"
     assert habit["time_of_day"] is None
